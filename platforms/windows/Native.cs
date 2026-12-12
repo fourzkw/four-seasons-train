@@ -39,6 +39,8 @@ namespace FourSeasonsTrain
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int limit);
         [DllImport("user32.dll",SetLastError=true)] internal static extern bool SetWindowPos(IntPtr h, IntPtr after, int x,int y,int width,int height,uint flags);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out int value, int size);
+        [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")]
+        static extern int GetFrameBounds(IntPtr h,int attribute,out Rect value,int size);
 
         const int Style=-20, Layered=0x80000, Transparent=0x20, NoActivate=0x8000000, ToolWindow=0x80, Topmost=8;
         const int Previous=3, Owner=4;
@@ -106,7 +108,10 @@ namespace FourSeasonsTrain
             const int passive=Layered|Transparent|NoActivate;
             if((GetWindowLong(hwnd,Style)&passive)==passive) return false;
             if(DwmGetWindowAttribute(hwnd,14,out int cloaked,4)==0 && cloaked!=0) return false;
-            return GetWindowRect(hwnd,out Rect r) && r.Left<scene.Right && r.Right>scene.Left &&
+            // DWMWA_EXTENDED_FRAME_BOUNDS excludes invisible resize handles that
+            // cross the monitor edge even for maximized windows on another screen.
+            if(GetFrameBounds(hwnd,9,out Rect r,16)!=0 && !GetWindowRect(hwnd,out r)) return false;
+            return r.Left<scene.Right && r.Right>scene.Left &&
                 r.Top<scene.Bottom && r.Bottom>scene.Top;
         }
         internal static bool Uncovered(IntPtr host,IntPtr layer,Rect scene){
