@@ -234,7 +234,13 @@ def verify_framing(page):
 
     assert abs(nose(.1)-.354)<1e-6
     page.set_viewport_size({'width':360,'height':640})
-    page.wait_for_function('scene.width < scene.height')
+    # The browser delivers resize before its next animation frame. Advance the
+    # manually driven scene clock there so draw() can apply the queued size.
+    page.evaluate("""() => new Promise(resolve => requestAnimationFrame(() => {
+        runSeconds(.1);
+        resolve(true);
+    }))""")
+    assert page.evaluate('scene.width < scene.height')
     for zoom in [.5, .75, 1.45]:
         page.evaluate('zoom=>express.params.zoom=zoom', zoom)
         assert abs(nose(.1)-.48)<1e-6

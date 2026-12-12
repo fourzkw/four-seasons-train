@@ -2,38 +2,26 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const ride=window.express;
-  const icons={
-    whistle:'<path d="M2 10h3l9-5v13l-9-5H2zm3 3 1.5 6h3l-1-4M14 4v15m3-11q3 3.5 0 7m3-10q5 6.5 0 13"/>',
-    cycle:'<path d="m14 2 4 4-4 4M18 6H7a5 5 0 0 0-5 5v1m8 10-4-4 4-4m-4 4h11a5 5 0 0 0 5-5v-1"/>',
-    one:'<path d="m14 2 4 4-4 4M18 6H7a5 5 0 0 0-5 5v1m8 10-4-4 4-4m-4 4h11a5 5 0 0 0 5-5v-1M10.5 11.5 12 10v4"/>',
-    note:'<path d="M8.5 17V5.5L20 3v11.5M8.5 9 20 6.5"/><ellipse cx="5.5" cy="17.5" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/>',
-    previous:'<path d="M5 5v14" stroke-width="2.4"/><path d="M18 5 8 12l10 7z" fill="currentColor"/>',
-    next:'<path d="M19 5v14" stroke-width="2.4"/><path d="m6 5 10 7-10 7z" fill="currentColor"/>',
-    sound:'<path d="M11 4 6 9H2.5v6H6l5 5zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
-    mute:'<path d="M11 4 6 9H2.5v6H6l5 5zM16 10l5 5m0-5-5 5"/>',
-    camera:'<path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2z"/><circle cx="12" cy="13" r="4.1"/>',
-    hide:'<path d="M2 12Q6 5 12 5t10 7q-4 7-10 7T2 12Z"/><circle cx="12" cy="12" r="3.3"/>',
-    full:'<path d="M3.5 9V3.5H9m6 0h5.5V9M3.5 15v5.5H9m6 0h5.5V15"/>',
-    shrink:'<path d="M9 3.5V9H3.5M15 3.5V9h5.5M9 20.5V15H3.5M15 20.5V15h5.5"/>',
-    close:'<path d="m6 6 12 12M18 6 6 18"/>',
-    tune:'<path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/>',
-    pause:'<path d="M8.5 5v14m7-14v14" stroke-width="4"/>',
-    play:'<path d="M6 4.3v15.4L19 12z" fill="currentColor"/>',
-    reset:'<path d="M3.5 5v5h5m-5 0A8.5 8.5 0 1 1 5 17"/>'
-  };
-  const svg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
-  const repeat=(n,path)=>Array.from({length:n},(_,i)=>
-    '<path transform="rotate('+360*i/n+' 12 12)" d="'+path+'"/>').join('');
-  icons.spring=repeat(5,'M12 12C7 8 7 2 11 2l1 1.5L13 2C17 2 17 8 12 12Z')+
-    '<circle cx="12" cy="12" r="2.1" fill="currentColor"/>';
-  icons.summer='<circle cx="12" cy="12" r="5"/>'+repeat(8,'M12 2v2.2');
-  icons.autumn='<path d="M12 22v-5l-5 1 .7-2L2 11l2.4-.6L4 7l4 2 1-1.4L8 4l2.4 1L12 1.6 13.6 5 16 4l-1 3.6L16 9l4-2-.4 3.4 2.4.6-5.7 5 .7 2-5-1m0 0v-7"/>';
-  icons.winter=repeat(6,'M12 12V2m-3 2 3 2.5L15 4');
+  const icons=$('iconTemplate').content.firstElementChild;
+  // Rotate one petal, ray or snowflake arm around the icon's centre.
+  for(const path of icons.querySelectorAll('[data-repeat]')){
+    const count=Number(path.getAttribute('data-repeat'));
+    for(let i=1;i<count;i++){
+      const copy=path.cloneNode(false);
+      copy.setAttribute('transform','rotate('+360*i/count+' 12 12)');
+      path.parentNode.insertBefore(copy,path.nextSibling);
+    }
+  }
+  function svg(name){
+    const icon=icons.cloneNode(false);
+    icon.appendChild(icons.querySelector('[data-icon="'+name+'"]').cloneNode(true));
+    return icon;
+  }
   const seasonNav=$('seasons');
   for(const {season} of Object.values(ride.seasons)){
     const button=document.createElement('button');
     button.dataset.season=season;
-    button.innerHTML=svg(season)+'<span></span>';
+    button.append(svg(season),document.createElement('span'));
     button.onclick=()=>ride.select(season);
     seasonNav.insertBefore(button,$('cycle'));
   }
@@ -67,7 +55,9 @@
   function tool(key,name,cn,eng,visible=false){
     const btn=$(key);
     tooltip(btn,t(cn,eng));
-    btn.innerHTML=svg(name)+(visible?t(cn,eng):'');
+    btn.textContent='';
+    btn.appendChild(svg(name));
+    if(visible) btn.append(t(cn,eng));
   }
   function notify(msg){
     clearTimeout(timer);
@@ -147,20 +137,24 @@
     $(key+'Num').textContent=value.toFixed(2);
   }
   ranges.forEach(([key,cn,eng,min,max,step])=>{
-    const row=document.createElement('div');
-    row.className='control';
-    row.innerHTML=`<label for="${key}"><span id="${key}Label">${cn}</span>
-      <output id="${key}Num" for="${key}"></output></label>
-      <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" aria-labelledby="${key}Label">`;
+    const row=$('rangeTemplate').content.firstElementChild.cloneNode(true);
+    const label=row.querySelector('span'), output=row.querySelector('output'), input=row.querySelector('input');
+    row.querySelector('label').htmlFor=key;
+    label.id=key+'Label';
+    label.textContent=cn;
+    output.id=key+'Num';
+    output.setAttribute('for',key);
+    Object.assign(input,{id:key,min,max,step});
+    input.setAttribute('aria-labelledby',label.id);
     $('ranges').appendChild(row);
     paintRange(key);
-    $(key).oninput=e=>{
+    input.oninput=e=>{
       ride.params[key]=e.target.valueAsNumber;
       paintRange(key);
       ride.update();
       if(key==='speed'||key==='wind') syncSound();
     };
-    $(key).ondblclick=()=>{
+    input.ondblclick=()=>{
       ride.params[key]=ride.defaults[key];
       paintRange(key);ride.update();syncSound();
     };
@@ -390,8 +384,10 @@
       e.preventDefault();pause();
     }
   });
-  document.querySelector('.tuneIcon').innerHTML=svg('tune');
-  compact.addEventListener('change',()=>{if(compact.matches) panel(false);});
+  document.querySelector('.tuneIcon').appendChild(svg('tune'));
+  const onLayoutChange=()=>{if(compact.matches) panel(false);};
+  if(compact.addEventListener) compact.addEventListener('change',onLayoutChange);
+  else compact.addListener(onLayoutChange);
   syncSound();
   TrainAudio.enable();
   labels();

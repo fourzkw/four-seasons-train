@@ -1,5 +1,6 @@
 // node build.mjs retains the portable entry and its original bookmark.
 import {background,copy,interactive,json,read,write} from './scripts/bundle.mjs';
+import {readFileSync} from 'node:fs';
 import wallpaper from './platforms/wallpaper/project.mjs';
 
 const targets=['portable','toy','douyin','wallpaper','dsh','codex','windows'];
@@ -14,6 +15,7 @@ for(const target of requested.includes('all') ? targets : requested){
   if(target==='toy') write('dist/index.html',interactive(target));
   if(target==='douyin'){
     write('out/douyin/index.html',interactive(target));
+    copy('out/douyin/index.html','out/douyin/四季列车-抖音粘贴版.txt');
     copy('publish/icon-300.png','out/douyin/icon.png');
   }
   if(target==='wallpaper'){
@@ -23,9 +25,11 @@ for(const target of requested.includes('all') ? targets : requested){
     copy('LICENSE','out/wallpaper/LICENSE');
   }
   if(target==='dsh'){
+    const seasons=readFileSync(new URL('./platforms/dsh/seasons.webp',import.meta.url)).toString('base64');
     const client=read('platforms/dsh/client.js')
+      .replace('/* DSH_AUDIO */null',()=>read('platforms/dsh/audio.js').trim())
       .replace("/* BACKGROUND_HTML */''",()=>JSON.stringify(background(target)))
-      .replace("/* THEME_CSS */''",()=>JSON.stringify(read('platforms/dsh/theme.css')));
+      .replace("/* THEME_CSS */''",()=>JSON.stringify(read('platforms/dsh/theme.css').replace('seasons.webp','data:image/webp;base64,'+seasons)));
     write('out/dsh/client.js',client);
     for(const name of ['package.json','cordis.patch.yml','host.js','README.md']) copy('platforms/dsh/'+name,'out/dsh/'+name);
     copy('publish/icon-128.png','out/dsh/icon.png');

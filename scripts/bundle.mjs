@@ -37,6 +37,11 @@ export function interactive(target){
     .replace(/<script src="([\w./-]+)"><\/script>/g,(_,name)=>inline(name.replace(/^\.\//,'')))
     .replace('</body>',()=> (douyin ? script(read('platforms/douyin/swipe.js'))+'\n' : '')+'</body>')
     .replace('<html lang="zh-CN">',()=>'<html lang="zh-CN">\n'+license);
+  // Douyin rejects all link tags, including the empty favicon.
+  if(douyin){
+    page=page.replace(/^[ \t]*<link rel="icon"[^>]*>\n?/gm,'');
+    if(/<link\b/i.test(page)) throw Error('Douyin does not accept <link> tags');
+  }
   if(/<script src=|<link rel="stylesheet"/.test(page)) throw Error('Unbundled asset');
   if(toy && Buffer.byteLength(page)>1024*1024) throw Error('Toy entry exceeds 1 MB');
   if(douyin && (/https?:\/\//.test(page) || Buffer.byteLength(page)>512*1024)) throw Error('Check offline edition');

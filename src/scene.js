@@ -60,7 +60,7 @@
   const rail=railCanvas.getContext('2d');
   let render, fallback=false;
   let time=0, travel=0, drift=0, paused=false, dirty=true;
-  let aspect=1, quality=1, last=0, avg=0, samples=0;
+  let aspect=1, quality=1, last=0, avg=0, samples=0, resizePending=false;
   // Only the offline recorder requests a fixed 4K drawing buffer.
   const recording=window.trainRecording===true;
   // Background hosts can cap work without changing the interactive edition.
@@ -92,11 +92,13 @@
         if(!fallback) useCanvas();
         return;
       }
-      if(surface!==canvas) canvas.replaceWith(surface);
+      const restoring=surface!==canvas;
+      if(restoring) canvas.replaceWith(surface);
       canvas=surface;
       fallback=false;
       render=next;
       size();
+      if(restoring) draw();
     }
     surface.addEventListener('webglcontextlost',e=>{
       e.preventDefault();
@@ -106,15 +108,25 @@
     surface.addEventListener('webglcontextrestored',startGL);
     startGL();
   }
+  // Resizing an opaque drawing buffer clears it to black. Layout observers
+  // can run after the frame callback, so keep the old pixels until draw().
+  function queueResize(){
+    resizePending=true;
+    dirty=true;
+  }
   function size() {
+    resizePending=false;
     const w=stage.clientWidth, h=stage.clientHeight;
     if(!w || !h) return;
     // Canvas dimensions may round differently as render quality adapts.
     aspect=w/h;
     const pixels=recording ? 3840*2160 : (budget?.pixels || 2350000);
     const scale=Math.min(window.devicePixelRatio||1,recording?4:2,Math.sqrt(pixels/(w*h)))*quality;
-    canvas.width=railCanvas.width=Math.round(w*scale);
-    canvas.height=railCanvas.height=Math.round(h*scale);
+    const width=Math.max(1,Math.round(w*scale)), height=Math.max(1,Math.round(h*scale));
+    for(const surface of [canvas,railCanvas]){
+      if(surface.width!==width) surface.width=width;
+      if(surface.height!==height) surface.height=height;
+    }
     if(trip && !trip.smooth) sizeOverlay();
     dirty=true;
   }
@@ -123,6 +135,7 @@
     if(overlay.height!==canvas.height) overlay.height=canvas.height;
   }
   function draw() {
+    if(resizePending) size();
     if(!render || !canvas.height || !canvas.width) return;
     const height=900/params.zoom, width=height*aspect;
     const railY=height*(.716+params.height);
@@ -184,7 +197,7 @@
     if(current!==destination) begin();
   }
   function select(key,automatic=false,instant=false){
-    if(!Object.hasOwn(seasons,key) || (destination===seasons[key] && !(instant && trip))) return;
+    if(!Object.prototype.hasOwnProperty.call(seasons,key) || (destination===seasons[key] && !(instant && trip))) return;
     destination=seasons[key];
     stayed=0;
     dirty=true;
@@ -240,7 +253,7 @@
         avg+=dt; samples++;
         if(samples>=48) {
           const slow=budget ? Math.max(.036,1.35/budget.fps) : .036;
-          if(avg/samples>slow) {quality=Math.max(.56,quality*.81); size();}
+          if(avg/samples>slow) {quality=Math.max(.56,quality*.81); queueResize();}
           samples=avg=0;
         }
       }
@@ -267,10 +280,8 @@
     return still;
   }
   init(); if(fallback) size();
-  window.addEventListener('resize',size);
-  if(window.ResizeObserver) new ResizeObserver(()=>{
-    if(stage.clientHeight && stage.clientWidth/stage.clientHeight!==aspect) size();
-  }).observe(stage);
+  window.addEventListener('resize',queueResize);
+  if(window.ResizeObserver) new ResizeObserver(queueResize).observe(stage);
   document.addEventListener('visibilitychange',()=>{last=0;});
   window.express={
     params,defaults,capture,seasons,select,journey,

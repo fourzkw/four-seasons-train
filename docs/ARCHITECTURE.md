@@ -16,7 +16,7 @@ platforms/
   douyin/                天空滑动换季与单曲界面
   shared/                无工具栏背景页、消息与参数适配
   wallpaper/             网页壁纸属性和宿主事件
-  dsh/                   模块入口、生命周期、控制面板和样式
+  dsh/                   模块入口、背景生命周期、设置与侧栏面板、环境声和样式
   codex/                 侧栏应用、主题色板及离线选色器源码
   windows/               WPF 托盘管理器、WebView2 图层、控制面板和自测
 plugins/four-seasons-train/  可直接安装的 Codex 插件和技能
@@ -42,9 +42,18 @@ node scripts/check.mjs
 python -m pip install playwright pillow
 python qa/verify.py
 python qa/platforms.py
+python qa/scene-resize.py
 ```
 
-浏览器回归测试需要本机 Google Chrome。第一组覆盖可移植版、模拟 Toy 容器、触控、音乐、四季循环、破壁和 WebGL 丢失回退。第二组覆盖离线滑动换季、Wallpaper Engine 属性回调与暂停、Codex 预览和 DSH 挂载及清理。浏览器模拟不能替代各宿主的终端验收。
+浏览器回归测试需要本机 Google Chrome。第一组覆盖可移植版、模拟 Toy 容器、触控、音乐、四季循环、破壁和 WebGL 丢失回退。第二组覆盖离线滑动换季、Wallpaper Engine 属性回调与暂停、Codex 预览和 DSH 挂载及清理。第三组检查窗口缩放前后的实际画面，包括重复调整尺寸和暂停时改变画幅，确保重绘前不会出现黑帧。浏览器模拟不能替代各宿主的终端验收。
+
+## DeepSeek Harness 设置与右侧边栏
+
+`platforms/dsh/client.js` 通过 `settings.section` 注册设置左栏入口。宿主提供 `sidebarRightTabs` 时，插件还会在右侧边栏的「新标签页」中注册「四季列车」。每个面板有独立的表单和当前分组，同一窗口共享一份偏好和一个场景。更改参数会同步刷新所有面板，「恢复本页默认」仅重置操作所在的分组。
+
+关闭面板时保留场景。关闭「显示背景」时移除场景并停用声音。`platforms/dsh/theme.css` 仅在列车显示期间隐藏「壁纸引擎」的壁纸层。`platforms/dsh/audio.js` 在用户开启「车轮与风声」时创建音频上下文。音量随偏好保存，声音开关不写入本地存储。
+
+运行 `node build.mjs --dsh` 生成 `out/dsh/`。验收时确认主界面没有悬浮按钮，在设置和右侧边栏之间交叉测试换季、暂停和分组重置。重启后检查声音默认关闭。若同时启用了「壁纸引擎」，再切换「显示背景」，确认原壁纸和列车交替显示。
 
 ## Codex 侧栏应用
 

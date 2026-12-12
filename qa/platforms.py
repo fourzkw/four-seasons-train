@@ -88,29 +88,162 @@ def codex(browser):
     print('PASS theme picker, desktop codes and CLI plists')
 
 def dsh(browser):
-    p=browser.new_page(offline=True)
+    p=browser.new_page(offline=True,viewport=dict(width=1200,height=900))
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.route('https://theme.test/',lambda r:r.fulfill(content_type='text/html',
-        body='<div id="root"><input id="message"></div>'))
+        body='<div id="root"><input id="message"></div><div class="we-layer"></div>'))
     p.goto('https://theme.test/')
-    p.evaluate("""window.__ModuleLoader__={load:entry=>entry.factory().apply({
-        effect:fn=>{window.disposeTrain=fn()}
-    })}""")
-    p.add_script_tag(content=(ROOT/'out/dsh/client.js').read_text(encoding='utf-8'))
-    p.locator('#fst-toggle').click()
-    p.locator('#fst-pause').click()
-    p.locator('#fst-controls [data-season=winter]').click()
-    p.wait_for_timeout(280)
-    assert p.frame_locator('#fst-sky').locator('#scene').evaluate("()=>express.paused && express.season==='winter'")
-    p.locator('#fst-controls [name=enabled]').uncheck()
-    assert p.locator('#fst-sky').count()==0
-    p.locator('#fst-controls [name=enabled]').check()
-    p.frame_locator('#fst-sky').locator('#scene').wait_for()
-    p.evaluate("disposeTrain()")
-    assert p.locator('#fst-dock,#fst-sky,body.fst-active').count()==0
+    p.set_default_timeout(5000)
+    p.evaluate("""() => {
+      localStorage.setItem('four-seasons-train:v1',JSON.stringify({
+        speed:115,strength:40,season:'summer',zoom:999,detail:6.3,manual:'invalid',ambience:true
+      }));
+      window.saved=()=>JSON.parse(localStorage.getItem('four-seasons-train:v1'));
+      window.focused=true;
+      document.hasFocus=()=>focused;
+      // Inspect the master gain without routing any sound to the computer.
+      const Audio=window.AudioContext;
+      window.audios=[];
+      window.AudioContext=class extends Audio {
+        constructor(){
+          super();
+          audios.push(this);
+          const master=super.createGain();
+          this.master=master;
+          const mute=super.createGain();
+          mute.gain.value=0;
+          mute.connect(this.destination);
+          master.connect(mute);
+          master.connect=()=>mute;
+          this.createGain=()=>{delete this.createGain;return master};
+        }
+      };
+      const slots=new Map(), effects=[];
+      const react={
+        createElement:(tag,props={})=>typeof tag==='function'?tag(props):{tag,props},
+        useMemo:fn=>fn()
+      };
+      const ctx={
+        effect(fn){effects.push(fn())},
+        slots:{
+          inject(name,fn){ctx.effect(fn)},
+          register(meta,view){
+            if(slots.has(meta.name)) throw Error('Duplicate slot '+meta.name);
+            slots.set(meta.name,{meta,view});
+            return ()=>slots.delete(meta.name);
+          }
+        },
+        get(name){
+          if(name!=='sidebarRightTabs') throw Error('Unexpected service '+name);
+          return {register(tab){window.trainTab=tab;return ()=>{delete window.trainTab}}};
+        },
+        inject(names,fn){if(names.includes('sidebarRightTabs')) fn(ctx)}
+      };
+      window.__ModuleLoader__={load:entry=>entry.factory(name=>{
+        if(name==='react') return react;
+        throw Error('Unexpected module '+name)
+      }).apply(ctx)};
+      window.openTrain=(side=false)=>{
+        const {meta,view}=slots.get(side?'sidebar.right.pane.tab':'settings.section');
+        if(side){
+          if(meta.key!==trainTab.id || !trainTab.guide.length) throw Error('Invalid tab');
+        }else{
+          const icon=slots.get('settings.section.icon');
+          if(meta.id!==icon.meta.id || icon.view({size:16}).tag!=='svg') throw Error('Missing icon');
+        }
+        const {tag,props}=view({});
+        const host=document.createElement(tag);
+        host.className=props.className;
+        host.style.cssText='display:inline-block;vertical-align:top;width:'+(side?320:560)+'px';
+        document.body.append(host);
+        props.ref(host);
+        window[side?'closeSide':'closeSettings']=()=>{props.ref(null);host.remove()};
+        return side?trainTab.title():meta.label();
+      };
+      window.disposeTrain=()=>{while(effects.length) effects.pop()?.()};
+    }""")
+    script=(ROOT/'out/dsh/client.js').read_text(encoding='utf-8')
+    p.add_script_tag(content=script)
+    sky=p.locator('#fst-sky')
+    def scene():
+        p.frame_locator('#fst-sky').locator('#scene').wait_for()
+        return sky.element_handle().content_frame()
+    frame=scene()
+    assert not p.locator('#fst-toggle,#fst-dock,.fst-controls').count()
+    assert p.evaluate('openTrain()')==p.evaluate('openTrain(true)')=='四季列车'
+    main=p.locator('.fst-settings')
+    side=p.locator('.fst-side')
+    assert sky.count()==1 and p.locator('.fst-controls').count()==2
+    assert p.evaluate("() => {const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return ids.length===new Set(ids).size}")
+    assert main.locator('[name=speed]').input_value()=='115'
+    assert side.locator('[name=manual][value=smooth]').is_checked()
+    assert not p.evaluate('audios.length')
+    frame.wait_for_function("express.params.zoom===1.45 && express.params.detail===6.3 && express.season==='summer'")
+    main.locator('[name=loop][value=off]').check()
+    assert side.locator('[name=stay]').is_disabled()
+    side.locator('[name=loop][value=gate]').check()
+    main.locator('[name=stay]').fill('90')
+    main.locator('[name=speed]').fill('255')
+    main.locator('[name=manual][value=instant]').check()
+    side.locator('[data-season=winter]').click()
+    frame.wait_for_function("express.season==='winter' && !express.transitioning")
+    side.locator('[name=manual][value=gate]').check()
+    main.locator('[name=loop][value=smooth]').check()
+    frame.wait_for_function("express.journey.manual==='gate' && express.journey.loop==='smooth' && express.journey.stay===90")
+    assert side.locator('[name=speed]').input_value()=='255'
+    assert main.locator('[data-season=winter]').get_attribute('aria-pressed')=='true'
+
+    side.locator('[data-group=scene]').click()
+    assert main.locator('[data-page=ride]').is_visible()
+    for key,value in [('zoom','90'),('height','-8'),('wind','120'),('clouds','125'),('detail','5.4')]:
+        side.locator(f'[name={key}]').fill(value)
+    frame.wait_for_function("""() => {
+      const {speed,zoom,height,wind,clouds,detail}=express.params;
+      return speed===2.55 && zoom===.9 && height===-.08 && wind===1.2 && clouds===1.25 && detail===5.4;
+    }""")
+    side.locator('[data-group=scene]').press('ArrowRight')
+    side.locator('[name=strength]').fill('55')
+    side.locator('[name=protect]').check()
+    side.locator('[name=blur]').fill('4')
+    assert sky.evaluate("e=>e.style.opacity==='0.55' && e.classList.contains('fst-protect') && e.style.filter.includes('blur(4px)')")
+    main.locator('[data-group=play]').click()
+    main.locator('[name=fps]').fill('45')
+    main.locator('[name=eco]').check()
+    p.evaluate("focused=false; window.dispatchEvent(new Event('blur'))")
+    frame.wait_for_function('trainRenderBudget.fps===12')
+    p.evaluate("focused=true; window.dispatchEvent(new Event('focus'))")
+    frame.wait_for_function('trainRenderBudget.fps===45')
+    main.locator('[name=volume]').fill('70')
+    main.locator('[name=ambience]').check()
+    p.wait_for_function('audios.length===1 && audios[0].master.gain.value>.4')
+    main.locator('[name=volume]').fill('0')
+    p.wait_for_function("audios[0].state==='suspended'")
+    main.locator('[name=volume]').fill('35')
+    p.wait_for_function("audios[0].state==='running'")
+    assert p.evaluate("saved().volume===35 && saved().detail===5.4 && !saved().ambience")
+    side.locator('.fst-pause').click()
+    frame.wait_for_function('express.paused')
+    assert main.locator('.fst-pause').inner_text()=='继续行驶'
+    p.evaluate('closeSettings()')
+    assert p.locator('.fst-controls').count()==1 and sky.count()==1
+    p.evaluate('openTrain()')
+    assert main.locator('[name=stay]').input_value()=='90'
+    side.locator('.fst-reset').click()
+    assert sky.evaluate("e=>e.style.opacity==='0.4' && !e.classList.contains('fst-protect')")
+    assert main.locator('[name=speed]').input_value()=='255'
+    main.locator('[name=enabled]').uncheck()
+    assert not sky.count() and not side.locator('[name=enabled]').is_checked()
+    assert p.locator('.we-layer').evaluate("e=>getComputedStyle(e).visibility==='visible'")
+    p.wait_for_function("audios[0].state==='closed'")
+    side.locator('[name=enabled]').check()
+    scene().wait_for_function("express.paused && express.params.detail===5.4 && express.season==='winter'")
+    assert sky.count()==1 and p.locator('.we-layer').evaluate("e=>getComputedStyle(e).visibility==='hidden'")
+    p.evaluate('disposeTrain()')
+    assert not p.locator('.fst-controls,#fst-sky,body.fst-active').count()
+    assert p.evaluate("!window.trainTab")
     p.locator('#message').fill('ok')
     p.close()
-    print('PASS DSH mount, settings, disable and dispose')
+    print('PASS DSH simultaneous settings and sidebar, shared scene, preferences, audio, focus and cleanup')
 
 def sidebar(browser):
     p=open_local(browser, THEMES/'panel.html')

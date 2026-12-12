@@ -21,7 +21,8 @@ window.createMusicPlayer = function(ui){
       const context=new Context();
       const source=context.createMediaElementSource(audio);
       gain=context.createGain();
-      source.connect(gain).connect(context.destination);
+      source.connect(gain);
+      gain.connect(context.destination);
       context.onstatechange=playIcon;
     }
   }
@@ -74,8 +75,7 @@ window.createMusicPlayer = function(ui){
     else tool('musicPlay','play','播放音乐','Play music');
   }
   const buttons=songs.map((song,i)=>{
-    const btn=document.createElement('button');
-    btn.innerHTML='<span class="trackNo"></span><span class="trackName"></span><small></small><time></time>';
+    const btn=$('trackTemplate').content.firstElementChild.cloneNode(true);
     btn.querySelector('.trackNo').textContent=String(i+1).padStart(2,'0');
     btn.querySelector('time').textContent=clock(song.length);
     btn.onclick=()=>select(i);

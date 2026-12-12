@@ -60,7 +60,10 @@ namespace FourSeasonsTrain
                 Native.MakeClickThrough(Hwnd);
             }
             if(Native.Attach(Hwnd,target,bounds)) return true;
-            Hide();
+            // Keep the composition surface across a transient reorder, but
+            // never leave an interactive or pinned window over another app.
+            visual.Opacity=0;
+            if(!Native.CanWaitForOrder(Hwnd)) Hide();
             return false;
         }
     }

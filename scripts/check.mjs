@@ -42,6 +42,10 @@ for(const song of songNames){
 assert.equal(desktop.match(/data:audio\/mpeg;base64,/g).length,6);
 assert.equal(desktop,read('云间列车.html'));
 assert.equal(mobile.match(/data:audio\/mpeg;base64,/g).length,1);
+assert(!/<link\b/i.test(mobile),'Douyin rejects link tags');
+assert(!/\bObject\.hasOwn\b/.test(mobile),'Douyin targets iOS Safari 13.4');
+assert(!/\binnerHTML\b/.test(mobile),'Douyin flags innerHTML writes');
+assert(mobile===read('out/douyin/四季列车-抖音粘贴版.txt'),'Douyin paste copy is out of date');
 assert(!/https?:\/\/|window\.toy|\.\/music\/[\w-]+\.mp3/.test(mobile));
 assert(size('out/douyin/index.html')<512*1024);
 const icon=readFileSync(path('out/douyin/icon.png'));
@@ -56,7 +60,9 @@ for(const spec of Object.values(project.general.properties)){
 const dsh=json('out/dsh/package.json');
 for(const entry of Object.values(dsh.exports)) assert(size('out/dsh/'+entry)>0);
 const dshJs=read('out/dsh/client.js');
-assert(!dshJs.includes('BACKGROUND_HTML') && dshJs.includes('sandbox'));
+assert(!/BACKGROUND_HTML|THEME_CSS|DSH_AUDIO|url\(seasons\.webp\)/.test(dshJs));
+assert(dshJs.includes('sandbox') && dshJs.includes('data:image/webp;base64,'));
+assert(dshJs.includes('settings.section') && dshJs.includes('sidebar.right.pane.tab'));
 new Script(dshJs);
 const catalog=json('.agents/plugins/marketplace.json').plugins[0];
 assert.equal(catalog.source.path,'./'+plugin);

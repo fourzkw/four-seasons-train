@@ -6,6 +6,9 @@
 }
 body.fst-active #root { position:relative; z-index:1 }
 body.fst-active #root :is([class$="_frame"][data-rightbar-collapsed],
+  [class$="_frame"]:has(> [class$="_centerCol"]),
+  [class$="_frame"] > [class$="_centerCol"],
+  [class$="_mainPanel"] [class$="_root"][data-phase],
   [class$="_mainPanel"] [class$="_root"][style*="--dsh-conversation-column-width"],[data-dockkit-empty],
   [class$="_sidebarCol"] [class*="_root"][class*="_quietBars"]) {
   background-color:transparent!important;
@@ -14,35 +17,149 @@ body.fst-active #root [class$="_sidebarCol"]{
   background:color-mix(in srgb,var(--dsw-alias-bg-base,#fff) 64%,transparent)!important;
   backdrop-filter:blur(12px);
 }
-#fst-dock {
-  position:fixed; right:12px; top:62%; z-index:70; color:#fff6e8;
-  font:13px/1.45 system-ui,"Microsoft YaHei",sans-serif;
-  --fst-peach:#ffd2a4; color-scheme:dark;
+/* Leave Wallpaper Engine's controls and glass surfaces available.
+   Turning off the train reveals the user's original wallpaper. */
+body.fst-active > .we-layer { visibility:hidden!important; opacity:0!important }
+body.fst-active > .we-scrim { background:var(--dsw-alias-bg-base,#151517)!important }
+
+.fst-controls {
+  --fst-ink:var(--dsw-alias-label-primary, CanvasText);
+  --fst-muted:var(--dsw-alias-label-secondary, color-mix(in srgb,currentColor 68%,transparent));
+  --fst-accent:var(--dsw-alias-brand-primary,light-dark(#086ba0,#75dcec));
+  --fst-line:color-mix(in srgb,var(--fst-ink) 14%,transparent);
+  --fst-tint:color-mix(in srgb,var(--fst-ink) 4%,transparent);
+  color:var(--fst-ink); font-size:14px; line-height:1.5;
+  container-type:inline-size; display:grid; gap:16px; margin:0; padding:2px 2px 12px;
 }
-#fst-dock [hidden]{display:none!important}
-#fst-dock *{box-sizing:border-box}
-#fst-dock button,#fst-dock select{
-  font:inherit; cursor:pointer; color:inherit; border:1px solid #fff2;
-  background:#ffffff0d; border-radius:9px; padding:6px 10px;
+.fst-controls * { box-sizing:border-box }
+.fst-controls :is(header,footer,.fst-switch) {
+  display:flex; align-items:center; gap:10px; justify-content:space-between;
 }
-#fst-dock button:hover{background:#fff2}
-#fst-dock #fst-toggle,#fst-controls{
-  background:#342532ef; backdrop-filter:blur(18px); box-shadow:0 6px 24px #20152e30;
-  border:1px solid #ffead130;
+.fst-controls h2 { margin:0; color:inherit; font-size:16px; font-weight:600 }
+.fst-controls :is(button,input,.fst-switch,.fst-modes label) {
+  cursor:pointer; margin:0; font:inherit; color:inherit;
 }
-#fst-dock #fst-toggle{
-  width:36px;height:36px;padding:0;display:grid;place-items:center;color:var(--fst-peach);border-radius:50%;
+.fst-controls :is(button,input):focus-visible, .fst-controls .fst-modes label:has(:focus-visible) {
+  outline:2px solid var(--fst-accent); outline-offset:3px;
 }
-#fst-controls{
-  position:absolute; right:44px; bottom:0; padding:12px 16px 16px; width:min(244px,calc(100vw - 72px));
-  border-radius:18px; display:grid; gap:12px; max-height:58vh; overflow:auto;
+.fst-controls .fst-switch { font-size:13px }
+.fst-controls .fst-switch input {
+  appearance:none; width:34px; height:20px; border:0; border-radius:20px;
+  background:color-mix(in srgb,var(--fst-ink) 30%,transparent); padding:3px;
 }
-#fst-controls :is(header,footer,label,.fst-stations){display:flex;align-items:center;justify-content:space-between;gap:6px}
-#fst-controls header{font-size:15px;letter-spacing:.08em}
-#fst-dock #fst-close{background:none;border:0;color:#ffe5cc;padding:0 6px;font-size:20px}
-#fst-controls .fst-stations button{flex:1}
-#fst-controls button[aria-pressed=true]{background:var(--fst-peach);color:#332030}
-#fst-controls select{background:#523b47}
-#fst-controls input{accent-color:var(--fst-peach);margin:0}
-#fst-controls input[type=range]{width:58%}
-@media(max-height:510px){#fst-dock{top:auto;bottom:22px} #fst-controls{max-height:calc(100vh - 48px)}}
+.fst-controls .fst-switch input:checked { background:var(--fst-accent) }
+.fst-controls .fst-switch input::after {
+  content:""; display:block; width:14px; height:14px; border-radius:50%;
+  background:#fff; box-shadow:0 1px 3px #0004; transition:transform .15s;
+}
+.fst-controls .fst-switch input:checked::after { transform:translateX(14px) }
+.fst-controls .fst-stations { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.fst-controls [data-season] {
+  position:relative; display:flex; align-items:end; padding:8px 10px;
+  aspect-ratio:320/212; width:100%; border-radius:10px; border:0;
+  background:linear-gradient(transparent 42%,#070c22a8),url(seasons.webp) 0% center / 400% 100%;
+  font-size:13px; color:#fff; text-shadow:0 1px 4px #000a; font-weight:600;
+}
+.fst-controls [data-season=summer] { background-position:0%,33.33333% }
+.fst-controls [data-season=autumn] { background-position:0%,66.66667% }
+.fst-controls [data-season=winter] { background-position:0%,100% }
+.fst-controls [data-season]:hover { filter:brightness(1.1) }
+.fst-controls [data-season][aria-pressed=true] { box-shadow:0 0 0 2px var(--fst-accent) }
+.fst-controls [data-season][aria-pressed=true]::after {
+  content:""; position:absolute; top:7px; right:7px; width:17px; height:17px;
+  border-radius:50%; background:#fff; box-shadow:0 1px 4px #0003;
+}
+.fst-controls [data-season][aria-pressed=true]::before {
+  content:""; z-index:1; position:absolute; top:12px; right:11px;
+  width:9px; height:5px; transform:rotate(-45deg); border:solid #162838; border-width:0 0 2px 2px;
+}
+.fst-controls .fst-options {
+  background:var(--fst-tint); border:1px solid var(--fst-line); border-radius:12px; padding:0 16px;
+}
+.fst-controls .fst-row {
+  display:grid; grid-template-columns:minmax(90px,1fr) minmax(60px,1.6fr) 60px;
+  align-items:center; gap:12px; min-height:50px; padding:8px 0;
+}
+.fst-controls .fst-row + .fst-row { border-top:1px solid var(--fst-line) }
+.fst-controls .fst-modes {
+  grid-column:2/-1; display:flex; gap:2px; padding:3px; border:1px solid var(--fst-line);
+  border-radius:9px; font-size:13px;
+}
+.fst-controls .fst-modes label {
+  flex:1; text-align:center; position:relative; padding:4px 0; border-radius:6px;
+}
+.fst-controls .fst-modes input { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
+.fst-controls .fst-modes label:hover, .fst-controls .fst-pause:hover { background:var(--fst-line) }
+.fst-controls .fst-modes label:has(:checked) {
+  background:color-mix(in srgb,var(--fst-accent) 20%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fst-accent) 62%,transparent); font-weight:600;
+}
+.fst-controls input[type=range] { width:100%; min-width:0; accent-color:var(--fst-accent) }
+.fst-controls output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums }
+.fst-controls .fst-hint { color:var(--fst-muted); font-size:12px }
+.fst-controls .fst-pause {
+  padding:6px 12px; border:1px solid var(--fst-line); border-radius:8px;
+  background:var(--fst-tint); font-size:13px; white-space:nowrap;
+}
+.fst-controls .fst-pause:disabled { opacity:.5; cursor:default }
+#fst-sky.fst-protect {
+  mask-image:linear-gradient(180deg,#000 0%,#0008 25%,#0006 65%,#0008 95%,#000 100%);
+}
+.fst-side {
+  box-sizing:border-box; min-width:0; width:100%; height:100%; min-height:0;
+  overflow:auto; overscroll-behavior:contain; padding:16px 14px;
+  /* A glass theme may set the entire shell's background token to transparent.
+     Keep contrast relative to its text color in both light and dark modes. */
+  background:color-mix(in srgb,Canvas 70%,transparent);
+  background:hsl(from var(--dsw-alias-label-primary,CanvasText) 224 24% calc(100 - l) / .56);
+  backdrop-filter:blur(16px);
+}
+.fst-side .fst-controls {
+  --fst-accent:color-mix(in srgb,var(--fst-ink) 30%,#15aec8);
+  max-width:720px; margin-inline:auto;
+}
+.fst-controls [hidden] { display:none!important }
+.fst-controls .fst-tabs {
+  display:flex; align-items:end; gap:16px; border-bottom:1px solid var(--fst-line);
+}
+.fst-controls .fst-tabs button {
+  background:transparent; color:var(--fst-muted); padding:4px 4px 9px;
+  font-size:13px; border:0; border-radius:0; border-bottom:2px solid transparent;
+  white-space:nowrap;
+}
+.fst-controls .fst-tabs button[aria-selected=true] {
+  border-color:var(--fst-accent); color:var(--fst-ink); font-weight:600;
+}
+.fst-controls .fst-tabs button:hover { color:var(--fst-ink) }
+.fst-controls .fst-hint { min-height:18px; margin-top:-3px }
+.fst-controls .fst-row:has(input:disabled) { opacity:.55 }
+.fst-controls input:disabled { cursor:default }
+.fst-controls .fst-reset {
+  border:0; background:none; color:var(--fst-muted); font-size:13px; padding:6px 0;
+}
+.fst-controls .fst-reset:hover { color:var(--fst-ink); text-decoration:underline }
+.fst-controls .fst-switch.fst-row { display:flex; font-size:14px }
+.fst-controls .fst-switch input { flex-shrink:0 }
+.fst-controls .fst-modes label:has(:focus-visible) { outline-offset:1px }
+.fst-controls .fst-options { min-width:0 }
+@container (max-width:405px) {
+  .fst-controls .fst-options { padding:0 12px }
+  .fst-controls .fst-stations { gap:7px }
+  .fst-controls [data-season] { font-size:12px; padding:5px 6px; border-radius:7px }
+  .fst-controls .fst-tabs { justify-content:space-between; gap:4px }
+  .fst-controls .fst-tabs button { padding:2px 1px 8px }
+  .fst-controls .fst-row { grid-template-columns:minmax(0,1fr) 62px; gap:6px; font-size:13px }
+  .fst-controls .fst-row > label:first-child { grid-column:1; grid-row:1 }
+  .fst-controls .fst-row output { grid-column:2; grid-row:1 }
+  .fst-controls input[type=range], .fst-controls .fst-modes, .fst-controls .fst-row > span { grid-column:1 / -1 }
+  .fst-controls .fst-switch.fst-row { font-size:13px }
+}
+@container (max-width:294px) {
+  .fst-controls .fst-stations { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .fst-controls .fst-tabs button { font-size:12px }
+  .fst-controls h2 { font-size:14px }
+}
+@container (max-width:218px) {
+  .fst-controls .fst-tabs { display:grid; grid-template-columns:1fr 1fr }
+  .fst-controls :is(header,footer) { flex-wrap:wrap }
+}

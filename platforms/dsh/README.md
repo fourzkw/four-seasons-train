@@ -1,7 +1,41 @@
 # 四季列车 · DeepSeek Harness
 
-在终端执行 `dsh plugin --profile desktop add ./dsh-plugin-four-seasons-train-1.0.0.tgz` 后重启 DSH。浏览器版请把 `desktop` 换成 `web`。如果在解压后的源码仓库里操作，先执行 `node build.mjs --dsh`，再用 `dsh plugin --profile web add ./out/dsh`。
+## 安装
 
-点击右侧列车图标切换季节、循环、浓度和速度。使用「显示背景」可以临时关闭。若已启用其他全屏背景插件，建议只启用一个背景。
+退出 DSH，在下载插件包的目录里运行以下命令，再启动 DSH。网页端请将下文命令中的 `desktop` 换成 `web`。
 
-主题偏好保存在当前浏览器的本地存储。背景运行在静音的隔离框架中。卸载时执行 `dsh plugin --profile desktop remove dsh-plugin-four-seasons-train` 并重启，使用网页端时同样替换为 `web`。
+```sh
+dsh plugin --profile desktop add ./dsh-plugin-four-seasons-train-1.0.0.tgz
+```
+
+从源码安装时，在仓库根目录运行 `node build.mjs --dsh`，再运行 `dsh plugin --profile desktop add ./out/dsh`。
+
+## 打开控制面板
+
+- 在 DSH「设置」的左栏选择「四季列车」。
+- 如果当前 DSH 支持右侧边栏标签页，点击「新标签页」并选择「四季列车」，即可边看背景边调节。
+
+同一窗口内的两个面板实时同步，关闭面板不影响播放。聊天界面没有悬浮按钮。
+
+## 调整背景
+
+开启「显示背景」，或直接选择春樱、夏林、秋日、冬夜。点击「暂停行驶」可保留当前画面，点击「继续行驶」恢复动画。
+
+| 分组 | 可调内容 |
+| --- | --- |
+| 行驶 | 调整列车速度、四季循环、每季停留时间和手动换季方式。选「固定」可停留在当前季节。 |
+| 场景 | 调整视角缩放、轨道高度、云层起伏、云层细节和风速。 |
+| 显示 | 调整背景浓度、亮度、饱和度和模糊程度。文字难读时可开启「淡化文字区背景」。 |
+| 性能与声音 | 设置帧率上限、窗口失焦时是否降低帧率，以及车轮与风声的开关和音量。 |
+
+「恢复本页默认」只重置当前组，其他组和当前季节保持不变。偏好保存在本地。**声音默认关闭**，请在列车行驶时手动开启「车轮与风声」。关闭背景或重启 DSH 后，需要重新开启声音。
+
+列车可独立运行，无需安装 Wallpaper Engine。若同时使用 `dsh-plugin-wallpaper-engine`，显示列车时会隐藏原壁纸，关闭「显示背景」即可恢复。
+
+## 卸载
+
+退出 DSH，执行以下命令，再启动 DSH。
+
+```sh
+dsh plugin --profile desktop remove dsh-plugin-four-seasons-train
+```

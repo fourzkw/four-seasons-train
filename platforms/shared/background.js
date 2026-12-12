@@ -16,6 +16,7 @@
   function apply(values){
     if(!values || typeof values!=='object') return;
     const journey={};
+    if(['smooth','gate'].includes(values.manual)) journey.manual=values.manual;
     if(['off','smooth','gate'].includes(values.loop)) journey.loop=values.loop;
     if(Number.isFinite(values.stay)) journey.stay=clamp(values.stay,15,600);
     if(journey.loop===ride.journey.loop) delete journey.loop;

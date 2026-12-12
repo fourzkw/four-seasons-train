@@ -21,6 +21,8 @@ namespace FourSeasonsTrain
         readonly DispatcherTimer clock=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(80)};
         readonly DispatcherTimer save=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(320)};
         readonly Layer layer=new Layer();
+        Native.OrderWatch orderWatch;
+        bool orderPending;
         readonly Window panel=Program.Overlay ? null : new Window{
             Title="四季列车 · Codex", Width=416, Height=Math.Min(672,SystemParameters.WorkArea.Height-32),
             MinWidth=373, MinHeight=418, MaxWidth=540, MaxHeight=870,
@@ -58,6 +60,7 @@ namespace FourSeasonsTrain
                 ConfigureTray();
             }
             if(!Program.Overlay) ConfigurePanel();
+            if(Program.Overlay || Program.Testing) orderWatch=new Native.OrderWatch(QueueOrderCheck,Program.Testing);
             save.Tick+=(s,e)=>Flush();
             clock.Tick+=(s,e)=>Tick();
             clock.Start();
@@ -323,6 +326,19 @@ namespace FourSeasonsTrain
             Send(layer.View.CoreWebView2,"frameLimit",frameLimit);
             nextStatus=0;
         }
+        // A click can lift the host above the scene without a focus change.
+        // Coalesce notifications and leave the native callback before moving
+        // the layer. A full timer interval would expose several unpainted frames.
+        void QueueOrderCheck(){
+            if(!alive || !attached || orderPending) return;
+            orderPending=true;
+            layer.Dispatcher.BeginInvoke(DispatcherPriority.Send,new Action(()=>{
+                try{
+                    if(alive && attached && Native.GetWindowRect(layer.Hwnd,out var bounds) &&
+                        !Native.InFront(layer.Hwnd,target,bounds)) Follow();
+                }finally{orderPending=false;}
+            }));
+        }
         void Follow(){
             IntPtr focus=Native.GetForegroundWindow();
             Track(focus);
@@ -337,7 +353,7 @@ namespace FourSeasonsTrain
                 UpdateFrameLimit(focused);
                 layer.Paint(prefs);
             }
-            else if(layerLoaded && layer.IsVisible) layer.Hide();
+            else if(!waitingForOrder && layerLoaded && layer.IsVisible) layer.Hide();
             if(attached!=show){
                 attached=show;
                 drawFps=null;
@@ -385,6 +401,7 @@ namespace FourSeasonsTrain
         public void Dispose(){
             if(!alive) return;
             alive=false;
+            orderWatch?.Dispose();
             clock.Stop();
             layer.Hide();
             if(tray!=null){tray.Visible=false;tray.Dispose();menu.Dispose();}

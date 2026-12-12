@@ -76,13 +76,16 @@ namespace FourSeasonsTrain
             TestPicture(sample);
             // Reproduce a click that pushes the unfocusable scene behind its host.
             Dispatch("summer");
+            clock.Stop();
+            Assert(orderWatch.Active,"desktop order notifications installed");
             Assert(Native.SetWindowPos(layer.Hwnd,new IntPtr(1),0,0,0,0,0x213) &&
                 !Native.InFront(layer.Hwnd,sampleHandle,r),"simulate covered layer on manual season change");
             WriteStatus();
             var covered=SceneOptions.Json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(
                 File.ReadAllText(Path.Combine(Program.Store,"status.json")));
             Assert(!(bool)covered["attached"] && !(bool)covered["aboveHost"],"covered layer not reported as attached");
-            await WaitFor(()=>attached && Native.InFront(layer.Hwnd,sampleHandle,r) && Drawn(),"restore order after season change");
+            await WaitFor(()=>attached && Native.InFront(layer.Hwnd,sampleHandle,r) && Drawn(),"restore order without waiting for the polling timer");
+            clock.Start();
             Assert(Native.PassesInput(layer.Hwnd),"no input interception after recovery");
             sample.Width=626;sample.Height=412;sample.Left+=24;
             await Task.Delay(300);

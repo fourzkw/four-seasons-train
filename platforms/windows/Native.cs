@@ -19,6 +19,11 @@ namespace FourSeasonsTrain
         internal struct Point { public int X, Y; }
 
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
+        delegate void WindowEvent(IntPtr hook,uint type,IntPtr window,int obj,int child,uint thread,uint stamp);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first,uint last,IntPtr module,
+            WindowEvent callback,uint process,uint thread,uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
         delegate bool WindowVisitor(IntPtr window, IntPtr context);
         [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visit,IntPtr context);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access,bool inherit,int id);
@@ -99,6 +104,8 @@ namespace FourSeasonsTrain
             return layer!=IntPtr.Zero && (GetWindowLong(layer,Style)&bits)==bits &&
                 SendMessage(layer,0x84,IntPtr.Zero,IntPtr.Zero)==new IntPtr(-1);
         }
+        internal static bool CanWaitForOrder(IntPtr layer) =>
+            (GetWindowLong(layer,Style)&Topmost)==0 && PassesInput(layer);
 
         internal static string LastPositionError {get;private set;}
         internal static bool Occludes(IntPtr hwnd,Rect scene){
@@ -139,6 +146,30 @@ namespace FourSeasonsTrain
         internal static bool InFront(IntPtr layer,IntPtr target,Rect rect){
             return layer!=IntPtr.Zero && target!=IntPtr.Zero && IsWindowVisible(layer) &&
                 (GetWindowLong(layer,Style)&Topmost)==0 && Above(target,layer,rect)==layer;
+        }
+        // Only a change to the desktop's own child order is relevant. Use an
+        // out-of-process notification on the dispatcher's thread, not input hooks.
+        internal sealed class OrderWatch : IDisposable
+        {
+            readonly WindowEvent callback;
+            IntPtr handle;
+            internal OrderWatch(Action changed,bool includeSelf){
+                const uint ObjectReorder=0x8004, SkipOwnProcess=2;
+                const int Client=-4;
+                var desktop=GetDesktopWindow();
+                callback=(hook,type,window,obj,child,thread,stamp)=>{
+                    if(window==desktop && obj==Client && child==0) changed();
+                };
+                // The test window and scene share a process. In normal use ignore
+                // our own repairs. The regular timer still works if setup fails.
+                handle=SetWinEventHook(ObjectReorder,ObjectReorder,IntPtr.Zero,callback,0,0,includeSelf?0u:SkipOwnProcess);
+            }
+            internal bool Active => handle!=IntPtr.Zero;
+            public void Dispose(){
+                if(Active) UnhookWinEvent(handle);
+                handle=IntPtr.Zero;
+                GC.KeepAlive(callback);
+            }
         }
         const uint Reorder=NoFocus|NoOwnerOrder|NoMove|NoSize;
         static bool NormalBand(IntPtr layer){
