@@ -8,7 +8,7 @@ namespace FourSeasonsTrain
     {
         public bool enabled=true, paused=false, protect=true;
         public string season="autumn", loop="smooth", manual="smooth";
-        public int stay=60, strength=24, fps=24;
+        public int stay=60, strength=24, fps=60;
         public double speed=1, zoom=.75, height=0, clouds=1, detail=7, wind=1;
         public static readonly string[] Seasons={"spring","summer","autumn","winter"};
         static double Limit(double x,double lo,double hi) => Math.Min(hi,Math.Max(lo,x));
@@ -18,7 +18,7 @@ namespace FourSeasonsTrain
             if(loop!="off" && loop!="gate") loop="smooth";
             stay=(int)Limit(stay,15,300);
             strength=(int)Limit(strength,5,48);
-            fps=(int)Limit(fps,8,40);
+            fps=(int)Limit(fps,8,60);
             speed=Limit(speed,0,3); zoom=Limit(zoom,.5,1.45); height=Limit(height,-.18,.13);
             clouds=Limit(clouds,.1,1.55); detail=Limit(detail,0,8); wind=Limit(wind,0,2);
         }

@@ -9,7 +9,7 @@ const mimeType='text/html;profile=mcp-app';
 const panel=new URL('../skills/train-themes/assets/panel.html',import.meta.url);
 const icon=readFileSync(new URL('../assets/icon.png',import.meta.url),'base64');
 const icons=[{src:'data:image/png;base64,'+icon,mimeType:'image/png',sizes:['128x128']}];
-const serverInfo={name:'four-seasons-train',title,version:'1.3.1',icons};
+const serverInfo={name:'four-seasons-train',title,version:'1.3.2',icons};
 const capabilities={tools:{},resources:{}};
 const readOnly={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 const empty={type:'object',properties:{},additionalProperties:false};
@@ -23,7 +23,7 @@ const fields={
   manual:{type:'string',enum:['smooth','gate'],description:'手动换季时无感过渡或破壁穿越'},
   loop:{type:'string',enum:['off','smooth','gate'],description:'固定季节、无感循环或破壁循环'},
   stay:range('每季停留秒数',15,300,'integer'),
-  fps:range('每秒帧数上限',8,40,'integer'),
+  fps:range('前台绘制帧率上限，默认 60 FPS，后台可见时最高 30 FPS',8,60,'integer'),
   speed:range('车速倍率',0,3),
   clouds:range('云层起伏',.1,1.55),
   zoom:range('视角缩放',.5,1.45),
@@ -36,7 +36,7 @@ const fields={
 const surfaces=[
   {name:'train_home',type:'global',visibility:['app']},
   {name:'open_train',type:'thread',visibility:both}
-].map(s=>({...s,uri:'ui://four-seasons-train/'+s.type+'-v131.html'}));
+].map(s=>({...s,uri:'ui://four-seasons-train/'+s.type+'-v132.html'}));
 const resources=surfaces.map(({uri,type})=>({
   uri,name:type+'.html',title,mimeType,
   _meta:{
@@ -56,7 +56,7 @@ const tools=[
   })),
   {
     name:'get_train_background',title:'查看四季列车背景状态',
-    description:'查询本机四季列车背景是否可用、就绪、已启用、已贴合 Codex 窗口及当前场景参数。',
+    description:'查询本机四季列车背景状态、场景参数、当前生效的帧率上限和场景绘制帧率。屏幕实际呈现帧率另需测量。',
     inputSchema:empty,annotations:readOnly,_meta:{ui:{visibility:both}}
   },
   {
@@ -77,7 +77,9 @@ const toolError=text=>ok({content:[{type:'text',text}],isError:true});
 const labels={spring:'春樱',summer:'夏林',autumn:'秋日',winter:'冬夜'};
 function statusResult(state){
   const current=state.available && state.enabled ? labels[state.settings?.season] : '';
-  const text=[title,state.status,current].filter(Boolean).join(' · ');
+  const limit=state.effectiveFps==null?'':'当前上限 '+state.effectiveFps+' FPS';
+  const measured=state.drawFps==null?'':'场景绘制 '+state.drawFps+' FPS';
+  const text=[title,state.status,current,limit,measured].filter(Boolean).join(' · ');
   return ok({content:[{type:'text',text}],structuredContent:state,isError:false});
 }
 

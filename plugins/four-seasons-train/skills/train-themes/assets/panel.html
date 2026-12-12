@@ -44,7 +44,9 @@
     small{display:block;margin-top:4px;color:var(--muted);font:600 10px/1.3 "Segoe UI",system-ui,sans-serif;letter-spacing:.14em}
     .banner{padding:15px 17px;border:1px solid var(--stroke);border-radius:15px;background:var(--surface)}
     .banner label{font-weight:600}
-    #status{color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:5px}
+    .activity{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:center;color:var(--muted);font-size:12px;margin-top:5px}
+    #status{overflow-wrap:anywhere}
+    #rates{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
     #status::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;vertical-align:1px;margin:0 7px 0 1px}
     #status[data-state=on]::before{background:light-dark(#2d946b,#78dba7)}
     #status[data-state=waiting]::before{background:var(--accent)}
@@ -96,6 +98,10 @@
       .banner{padding:18px 20px}
       #extras .row:first-child{grid-column:1/-1}
     }
+    /* Reserve the second line while a slider update is awaiting a fresh sample. */
+    @media(max-width:460px){
+      .banner:has(#enabled:checked) .activity{flex-direction:column;align-items:flex-start;min-height:calc(2lh + 3px)}
+    }
     @media(max-width:360px){
       main{padding:14px 12px}
       header{margin-bottom:13px}
@@ -118,7 +124,10 @@
   <div class="banner">
     <div>
       <label for="enabled">聊天窗口背景</label>
-      <div id="status" role="status" aria-live="polite">正在读取背景状态…</div>
+      <div class="activity">
+        <span id="status" role="status" aria-live="polite">正在读取背景状态…</span>
+        <span id="rates" title="场景绘制帧率与当前生效上限。窗口在后台可见时最高 30 FPS，隐藏时暂停。" hidden></span>
+      </div>
       <button id="retry" hidden>重新连接</button>
       <a id="launch" href="codex://plugins/four-seasons-train@fourzkw/app/train_home" hidden>在桌面端打开</a>
     </div>
@@ -147,7 +156,7 @@
       <summary>更多场景参数<svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></summary>
       <div id="extras">
         <label class="row">淡化文字区与输入区<input type="checkbox" id="protect"></label>
-        <label class="row">帧率上限<select id="fps"><option value="8">8 FPS</option><option value="12">12 FPS</option><option value="18">18 FPS</option><option value="24">24 FPS</option><option value="30">30 FPS</option><option value="40">40 FPS</option></select></label>
+        <label class="row" title="后台可见时最高 30 FPS，隐藏时暂停">帧率上限<select id="fps"><option value="15">15 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
       </div>
     </details>
     <footer><button id="reset">恢复默认参数</button></footer>
@@ -160,7 +169,7 @@
   const $=id=>document.getElementById(id);
   const defaults={
     paused:false,protect:true,season:'autumn',manual:'smooth',loop:'smooth',stay:60,
-    fps:24,strength:26,speed:1,clouds:1,zoom:.75,height:0,wind:1,detail:7
+    fps:60,strength:26,speed:1,clouds:1,zoom:.75,height:0,wind:1,detail:7
   };
   const ranges=[
     ['strength','画面浓度',5,48,1,'%'],['speed','列车速度',0,3,.05,'×'],['clouds','云层起伏',.1,1.55,.05,''],
@@ -178,6 +187,20 @@
   function status(text,mode=''){
     if($('status').textContent!==text) $('status').textContent=text;
     $('status').dataset.state=mode;
+    // Keep rapidly changing measurements outside the live status announcement.
+    const rates=$('rates');
+    const {drawFps,effectiveFps}=confirmed || {};
+    const parts=[];
+    if(mode==='on' && !state.paused){
+      if(Number.isFinite(drawFps)) parts.push('绘制 '+drawFps.toFixed(1)+' FPS');
+      if(Number.isFinite(effectiveFps)){
+        const label=effectiveFps<state.fps?'后台上限':'上限';
+        parts.push(label+' '+effectiveFps+' FPS');
+      }
+    }
+    const reading=parts.join(' · ');
+    if(rates.textContent!==reading) rates.textContent=reading;
+    rates.hidden=!reading;
   }
   function select(field){
     const el=$(field);
@@ -372,7 +395,7 @@
     status('正在连接聊天窗口…','waiting');
     try{
       const result=await rpc('ui/initialize',{
-        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.1'}
+        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.2'}
       });
       if(closed) return;
       connected=true;

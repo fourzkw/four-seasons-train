@@ -41,7 +41,8 @@ namespace FourSeasonsTrain
             return IntPtr.Zero;
         }
         internal void Paint(SceneOptions prefs){
-            visual.Opacity=prefs.strength/100.0;
+            var opacity=prefs.strength/100.0;
+            if(visual.Opacity!=opacity) visual.Opacity=opacity;
             if(protectedText==prefs.protect) return;
             protectedText=prefs.protect;
             if(!prefs.protect){visual.OpacityMask=null;return;}

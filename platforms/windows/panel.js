@@ -24,6 +24,7 @@
     $('pause').textContent=paused?'继续行驶':'暂停行驶';
     $('protect').checked=protect;
     $('stay').disabled=loop==='off';
+    if(![...$('fps').options].some(o=>o.value===String(state.fps))) $('fps').add(new Option(state.fps+' FPS',state.fps));
     for(const key of ['manual','stay','fps']) $(key).value=state[key];
     for(const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed',String(button.dataset.season===season));
     for(const btn of $('loop').children) btn.setAttribute('aria-pressed',String(btn.value===loop));

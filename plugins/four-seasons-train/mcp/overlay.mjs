@@ -13,10 +13,10 @@ const storage=join(root,'overlay');
 const file=join(storage,'settings.json');
 const defaults={
   enabled:false,paused:false,protect:true,season:'autumn',loop:'smooth',manual:'smooth',
-  stay:60,strength:26,fps:24,speed:1,zoom:.75,height:0,clouds:1,detail:7,wind:1
+  stay:60,strength:26,fps:60,speed:1,zoom:.75,height:0,clouds:1,detail:7,wind:1
 };
 const choices={season:['spring','summer','autumn','winter'],loop:['smooth','gate','off'],manual:['smooth','gate']};
-const ranges={stay:[15,300],strength:[5,48],fps:[8,40],speed:[0,3],zoom:[.5,1.45],
+const ranges={stay:[15,300],strength:[5,48],fps:[8,60],speed:[0,3],zoom:[.5,1.45],
   height:[-.18,.13],clouds:[.1,1.55],detail:[0,8],wind:[0,2]};
 function valid(key,v){
   if(!Object.hasOwn(defaults,key)) return false;
@@ -64,18 +64,27 @@ function snapshot(){
   const ready=Boolean(available && enabled && current && runtime.ready);
   const attached=Boolean(ready && fresh && runtime.attached && runtime.aligned &&
     runtime.inputTransparent && runtime.aboveHost && runtime.drawn);
+  // Match the renderer's sampling range. Hide stale samples during suspension
+  // and leave missing measurements empty on older renderers.
+  const playing=attached && !settings.paused && !runtime.reducedMotion;
+  const effectiveFps=playing && valid('fps',runtime.effectiveFps) &&
+    runtime.effectiveFps<=settings.fps ? runtime.effectiveFps : null;
+  const drawFps=playing && Number.isFinite(runtime.drawFps) &&
+    runtime.drawFps>0 && runtime.drawFps<=120 ? runtime.drawFps : null;
   let status;
-  if(!available) status='需要先安装四季列车 Windows 1.3 或更高版本的绘图组件';
+  if(!available) status='需要先安装四季列车 Windows 1.3.2 或更高版本的绘图组件';
   else if(!enabled) status='聊天背景已关闭';
   else if(!ready) status=failure || '正在启动聊天背景';
-  else if(typeof runtime.aboveHost!=='boolean') status='请更新 Windows 绘图组件至 1.3.1 或更高版本';
+  else if(typeof runtime.aboveHost!=='boolean') status='请更新 Windows 绘图组件至 1.3.2 或更高版本';
   else if(!fresh) status='绘图组件未响应，请重新开启背景';
   else if(runtime.aboveHost && !runtime.drawn) status='正在等待场景绘制';
   else if(!runtime.aboveHost && runtime.status==='正在恢复聊天窗口图层') status=runtime.status;
   else if(!attached) status='切回 ChatGPT 窗口后显示';
   else if(runtime.reducedMotion) status='系统已开启减少动态效果，背景静止';
+  else if(playing && settings.fps>40 && !Object.hasOwn(runtime,'effectiveFps') && runtime.settings?.fps===40)
+    status='当前组件上限为 40 FPS，请更新 Windows 绘图组件至 1.3.2';
   else status=settings.paused?'背景已暂停':'聊天背景正在运行';
-  return {view:{available,enabled,ready,attached,settings,status},running};
+  return {view:{available,enabled,ready,attached,settings,status,effectiveFps,drawFps},running};
 }
 export function getBackground(){return snapshot().view;}
 export function startBackground(){

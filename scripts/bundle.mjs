@@ -52,7 +52,8 @@ export function background(host){
       .replace('<!-- runtime -->',()=>script(read('platforms/codex/panel.js')));
   }
   const windows=host==='windows' || panel;
-  const config=wallpaper ? {fps:30,pixels:2350000} : {fps:24,pixels:panel?220000:1450000};
+  const config=wallpaper ? {fps:30,pixels:2350000} :
+    panel ? {fps:15,pixels:220000} : {fps:windows?60:24,pixels:1450000};
   const modules=['railway','sound','fallback','sky','accents','crossing','scene'];
   const parts=['window.trainRenderBudget='+JSON.stringify(config)+';',
     ...modules.map(file=>read('src/'+file+'.js')),read('platforms/shared/background.js')];

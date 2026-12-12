@@ -116,6 +116,8 @@ def sidebar(browser):
     p=open_local(browser, THEMES/'panel.html')
     assert p.locator('canvas,video,iframe').count()==0
     assert p.locator('#enabled').is_disabled()
+    assert p.locator('#fps').input_value()=='60'
+    assert p.locator('#fps option').evaluate_all('options=>options.map(o=>Number(o.value))')==[15,20,30,60]
     assert p.locator('#launch').get_attribute('href')=='codex://plugins/four-seasons-train@fourzkw/app/train_home'
     p.close()
 
@@ -130,6 +132,7 @@ def sidebar(browser):
         window.reads=0;
         window.writes=[];
         window.attached=true;
+        window.background=false;
         addEventListener('message',({source,data})=>{
           if(source!==document.querySelector('iframe').contentWindow || data.jsonrpc!=='2.0') return;
           if(data.id==='close'){window.didClose=true;return;}
@@ -150,7 +153,9 @@ def sidebar(browser):
             }
             Object.assign(prefs,patch);
           }else throw Error('unexpected tool '+name);
+          const cap=background?Math.min(30,prefs.fps):prefs.fps;
           const result={content:[],structuredContent:{available:true,enabled:prefs.enabled,
+            drawFps:window.sampling?null:cap-.1,effectiveFps:cap,
             ready:prefs.enabled,attached:prefs.enabled && attached,settings:{...prefs},
             status:!prefs.enabled?'已关闭':attached?'已贴合聊天窗口':'等待窗口恢复'}};
           if(name==='get_train_background' && window.holdNext){
@@ -168,6 +173,8 @@ def sidebar(browser):
     f=p.frame_locator('iframe')
     assert f.locator('canvas,video,iframe').count()==0
     assert not f.locator('#enabled').is_checked()
+    assert f.locator('#rates').is_hidden()
+    assert f.locator('#fps').input_value()=='24'  # Preserve a saved legacy cap.
     assert p.evaluate('writes.length===0')
     for w,h in [(320,500),(422,740),(1250,730)]:
         p.locator('iframe').evaluate('(el,[w,h])=>{el.width=w;el.height=h}',[w,h])
@@ -175,9 +182,11 @@ def sidebar(browser):
     f.locator('#enabled').click()
     p.wait_for_function("prefs.enabled && writes.length>0")
     f.locator('#status[data-state=on]').wait_for()
+    assert f.locator('#rates').inner_text()=='绘制 23.9 FPS · 上限 24 FPS'
     # A season can change automatically or the overlay can detach without a user action.
     p.evaluate("()=>{prefs.season='summer';window.attached=false}")
     f.locator('#status[data-state=waiting]').filter(has_text='等待窗口恢复').wait_for()
+    assert f.locator('#rates').is_hidden()
     f.locator('[data-season=summer][aria-pressed=true]').wait_for()
     assert p.evaluate('writes.length===1')
 
@@ -209,6 +218,20 @@ def sidebar(browser):
     p.wait_for_function('prefs.strength===32')
     f.locator('#status[data-state=on]').wait_for()
     assert f.locator('#strength').input_value()=='32'
+    f.locator('summary').click()
+    p.evaluate('window.background=true')
+    f.locator('#fps').select_option('60')
+    f.locator('#rates').filter(has_text='绘制 29.9 FPS · 后台上限 30 FPS').wait_for()
+    assert p.evaluate('prefs.fps===60') and f.locator('#fps').input_value()=='60'
+    for w in [320,422,1250]:
+        p.locator('iframe').evaluate('(el,w)=>el.width=w',w)
+        assert f.locator('body').evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
+    p.evaluate('()=>{window.sampling=true;window.background=false}')
+    f.locator('#fps').select_option('20')
+    f.locator('#rates').filter(has_text='上限 20 FPS').wait_for()
+    assert f.locator('#rates').inner_text()=='上限 20 FPS'
+    p.evaluate('window.sampling=false')
+    f.locator('summary').click()
     f.locator('#loop [value=off]').click()
     p.wait_for_function("prefs.loop==='off'")
     assert f.locator('#stay').is_disabled()
@@ -219,6 +242,7 @@ def sidebar(browser):
     assert f.locator('[data-season=winter]').get_attribute('aria-pressed')=='true'
     f.locator('#pause').click()
     p.wait_for_function('prefs.paused')
+    f.locator('#rates').wait_for(state='hidden')
     f.locator('#strength').fill('30')
     f.locator('#clouds').fill('1.4')
     p.wait_for_function('prefs.strength===30 && prefs.clouds===1.4')
@@ -234,7 +258,8 @@ def sidebar(browser):
     if not f.locator('#reset').is_visible():
         f.locator('summary').click()
     f.locator('#reset').click()
-    p.wait_for_function('prefs.enabled && !prefs.paused && prefs.season==="autumn" && prefs.clouds===1 && prefs.strength===26')
+    p.wait_for_function('prefs.enabled && !prefs.paused && prefs.season==="autumn" && prefs.clouds===1 && prefs.strength===26 && prefs.fps===60')
+    f.locator('#rates').filter(has_text='绘制 59.9 FPS · 上限 60 FPS').wait_for()
     f.locator('#enabled').click()
     p.wait_for_function('!prefs.enabled')
     f.locator('#status').filter(has_text='已关闭').wait_for()
@@ -252,11 +277,51 @@ def sidebar(browser):
     p.close()
     print('PASS Codex controls, live background status, queued edits, visibility, retry and teardown')
 
+def windows_scene(browser):
+    # Use the built WebView page, with no connection to a real desktop window.
+    p=browser.new_page(offline=True,viewport=dict(width=900,height=530))
+    p.set_default_timeout(7500)
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    p.add_init_script("""window.reports=[];
+      window.chrome.webview={
+        addEventListener(){},
+        postMessage(m){if(m.type==='paint') reports.push(m)}
+      };""")
+    p.goto((ROOT/'out/manager-web/scene.html').as_uri())
+    def send(kind,value,revision='r1'):
+        p.evaluate("m=>trainManager.receive(m)",dict(type=kind,value=value,revision=revision))
+    def sample(cap,revision='r1'):
+        p.wait_for_function("""([fps,rev])=>{
+            const r=reports.at(-1);
+            return r && r.value===rev && r.effectiveFps===fps && r.drawFps>0;
+        }""",arg=[cap,revision])
+        return p.evaluate('reports.at(-1).drawFps')
+    assert p.evaluate('trainRenderBudget.fps')==60
+    send('settings',dict(fps=60,season='summer',loop='off',paused=False))
+    foreground=sample(60)
+    send('frameLimit',30)
+    background=sample(30)
+    assert p.evaluate("express.season==='summer' && express.journey.loop==='off'")
+    send('settings',dict(fps=20,paused=False),revision='r2')
+    send('frameLimit',60)
+    assert p.evaluate('trainRenderBudget.fps')==20
+    send('suspend',True)
+    assert p.evaluate('express.paused')
+    send('suspend',False)
+    assert not p.evaluate('express.paused')
+    p.wait_for_function("reports.at(-1).value==='r2'")
+    assert p.evaluate("reports.at(-1).drawFps===null")
+    send('settings',dict(fps=60,paused=False),revision='r3')
+    resumed=sample(60,'r3')
+    p.close()
+    print('PASS Windows scene draw reports and focus changes',foreground,background,resumed)
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')
     douyin(browser)
     wallpaper(browser)
     codex(browser)
+    windows_scene(browser)
     sidebar(browser)
     dsh(browser)
     browser.close()

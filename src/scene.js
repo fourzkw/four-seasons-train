@@ -65,7 +65,7 @@
   const recording=window.trainRecording===true;
   // Background hosts can cap work without changing the interactive edition.
   const budget=window.trainRenderBudget;
-  let due=0;
+  let due=0,previousFps=0;
   let current=seasons.autumn, destination=current, trip=null;
   let weather=current.index;
   const cab=document.querySelector('#cab');
@@ -132,11 +132,13 @@
     const gate=trip && !trip.smooth && Crossing.pose(trip.elapsed,width,height,baseX,railY);
     const offset=gate ? gate.advance : 0;
     const engineX=baseX+offset;
-    // Give the small moving locomotive a comfortably sized touch target.
-    cab.style.left=(engineX-25)/width*100+'%';
-    cab.style.top=(railY-12)/height*100+'%';
-    cab.style.width='max(62px,'+76/width*100+'%)';
-    cab.style.height='max(46px,'+40/height*100+'%)';
+    // Backgrounds have no interactive locomotive and hide the hit target.
+    if(!budget){
+      cab.style.left=(engineX-25)/width*100+'%';
+      cab.style.top=(railY-12)/height*100+'%';
+      cab.style.width='max(62px,'+76/width*100+'%)';
+      cab.style.height='max(46px,'+40/height*100+'%)';
+    }
     const sunX=width*mix(.573,.59,portrait);
     const sunY=railY-246;
     const sx=canvas.width/width, sy=canvas.height/height;
@@ -210,6 +212,12 @@
   }
   function frame(stamp){
     if(budget){
+      if(previousFps!==budget.fps){
+        // A deliberate lower cap is not evidence that the GPU needs fewer pixels.
+        previousFps=budget.fps;
+        avg=samples=0;
+        due=stamp;
+      }
       const interval=1000/budget.fps;
       if(!dirty && stamp<due-1){
         requestAnimationFrame(frame);

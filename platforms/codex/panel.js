@@ -4,7 +4,7 @@
   const $=id=>document.getElementById(id);
   const defaults={
     paused:false,protect:true,season:'autumn',manual:'smooth',loop:'smooth',stay:60,
-    fps:24,strength:26,speed:1,clouds:1,zoom:.75,height:0,wind:1,detail:7
+    fps:60,strength:26,speed:1,clouds:1,zoom:.75,height:0,wind:1,detail:7
   };
   const ranges=[
     ['strength','画面浓度',5,48,1,'%'],['speed','列车速度',0,3,.05,'×'],['clouds','云层起伏',.1,1.55,.05,''],
@@ -22,6 +22,20 @@
   function status(text,mode=''){
     if($('status').textContent!==text) $('status').textContent=text;
     $('status').dataset.state=mode;
+    // Keep rapidly changing measurements outside the live status announcement.
+    const rates=$('rates');
+    const {drawFps,effectiveFps}=confirmed || {};
+    const parts=[];
+    if(mode==='on' && !state.paused){
+      if(Number.isFinite(drawFps)) parts.push('绘制 '+drawFps.toFixed(1)+' FPS');
+      if(Number.isFinite(effectiveFps)){
+        const label=effectiveFps<state.fps?'后台上限':'上限';
+        parts.push(label+' '+effectiveFps+' FPS');
+      }
+    }
+    const reading=parts.join(' · ');
+    if(rates.textContent!==reading) rates.textContent=reading;
+    rates.hidden=!reading;
   }
   function select(field){
     const el=$(field);
@@ -216,7 +230,7 @@
     status('正在连接聊天窗口…','waiting');
     try{
       const result=await rpc('ui/initialize',{
-        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.1'}
+        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.2'}
       });
       if(closed) return;
       connected=true;

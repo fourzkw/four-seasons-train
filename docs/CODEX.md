@@ -3,9 +3,11 @@
 ## 让列车覆盖整个聊天窗口
 
 1. 需要 Windows x64、.NET Framework 4.8、WebView2 运行时、Node.js 20+ 和支持 [MCP Apps](https://developers.openai.com/plugins/build/extensions) 的 ChatGPT 桌面客户端。先关闭旧版托盘程序或在当前面板关掉聊天背景。
-2. [下载 Windows 绘图组件](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压，在解压目录打开 PowerShell 运行 `.\install.ps1`。插件和组件都需 1.3.1 或更高版本。无需打开开始菜单里的托盘程序。
+2. [下载 Windows 绘图组件](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压，在解压目录打开 PowerShell 运行 `.\install.ps1`。插件和组件都需 1.3.2 或更高版本。无需打开开始菜单里的托盘程序。
 3. 按下方说明安装或更新插件。到本地会话发送「开启四季列车聊天背景」，或在「更多」中查找 **四季列车** 并打开背景开关。如果客户端支持固定，可以把入口固定到左侧。桌面链接为 `codex://plugins/four-seasons-train@fourzkw/app/train_home`。
 4. 面板中选择春樱、夏林、秋日或冬夜，调整浓度、车速、云层和循环方式。文字难读时降低画面浓度，并开启「淡化文字区与输入区」。选择「固定」即可停留在一季。面板收起后动画继续播放。
+
+在「更多场景参数 → 帧率上限」可选 15、20、30 或 60 FPS。首次使用默认 60 FPS，升级会保留旧的上限。若之前设为 24 FPS，选 60 FPS 可提高流畅度，选 30 FPS 可减少资源占用。窗口失去焦点但仍完整可见时，上限自动降到 30 FPS 或你选择的更低值。返回前台会自动恢复。面板显示的「绘制」是最近一段时间内场景每秒绘制的帧数，Windows 合成后实际显示的帧数可能更低。
 
 关闭背景时，切换面板中的开关或发送「关闭四季列车背景」。如要卸载或停用插件，建议先关闭背景。首次安装默认关闭。对话和侧栏共用同一份本机设置。1.2 版中已经打开的动画卡片或旧 HTML 标签页可以关闭，新版面板仅显示控制项。旧版独立托盘模式和插件模式不能同时使用。
 

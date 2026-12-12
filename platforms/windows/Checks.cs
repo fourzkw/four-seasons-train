@@ -66,6 +66,13 @@ namespace FourSeasonsTrain
             if(Native.GetForegroundWindow()==sampleHandle) Assert(hit==sampleHandle,"click through");
             Assert(Native.GetForegroundWindow()!=layer.Hwnd,"no focus");
             Assert(await SceneMatches("express.season==='autumn' && !express.paused"),"autumn");
+            Assert(prefs.fps==60 && await SceneMatches("trainRenderBudget.fps===60"),"foreground default");
+            clock.Stop();
+            UpdateFrameLimit(false);
+            Assert(await SceneMatches("trainRenderBudget.fps===30") && prefs.fps==60,"background cap preserves preference");
+            UpdateFrameLimit(true);
+            Assert(await SceneMatches("trainRenderBudget.fps===60"),"foreground cap restored");
+            clock.Start();
             TestPicture(sample);
             // Reproduce a click that pushes the unfocusable scene behind its host.
             Dispatch("summer");

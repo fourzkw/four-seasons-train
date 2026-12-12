@@ -1,6 +1,6 @@
 {
   "name": "four-seasons-train",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Control the Four Seasons Train window overlay on Windows from ChatGPT and Codex, or preview its desktop and CLI palettes.",
   "author": {"name":"fourzkw"},
   "homepage": "https://github.com/fourzkw/four-seasons-train",
@@ -11,7 +11,7 @@
   "interface": {
     "displayName": "四季列车 · Four Seasons Train",
     "shortDescription": "控制整个聊天窗口上的四季列车、云海和换季效果",
-    "longDescription": "在侧栏或会话中调整全窗口列车背景，支持换季、云层、浓度和暂停。需 Node.js 20+ 和 Windows x64 绘图组件 1.3+。启用后自动运行透明绘图层，无托盘图标。附带桌面配色与终端高亮。",
+    "longDescription": "在侧栏或会话中调整全窗口列车背景，支持换季、云层、浓度、暂停和最高 60 FPS 的场景绘制。需 Node.js 20+ 和 Windows x64 绘图组件 1.3.2+。启用后自动运行透明绘图层，无托盘图标。附带桌面配色与终端高亮。",
     "developerName": "fourzkw",
     "capabilities": ["Interactive","Read","Write"],
     "category": "Productivity",

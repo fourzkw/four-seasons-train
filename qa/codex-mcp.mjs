@@ -77,6 +77,8 @@ try{
   }
   assert.equal(set.inputSchema.minProperties,1);
   assert.equal(set.inputSchema.additionalProperties,false);
+  const fps=set.inputSchema.properties.fps;
+  assert.deepEqual([fps.type,fps.minimum,fps.maximum],['integer',8,60]);
   assert.deepEqual(Object.keys(set.inputSchema.properties).sort(),
     'enabled paused protect season manual loop stay fps speed clouds zoom height detail wind strength'.split(' ').sort());
   const invoke=(name,args)=>call('tools/call',{name,arguments:args});
@@ -86,6 +88,9 @@ try{
   assert.equal(state.available,false);
   assert.equal(state.ready,false);
   assert.equal(state.attached,false);
+  assert.equal(state.settings.fps,60);
+  assert.equal(state.effectiveFps,null);
+  assert.equal(state.drawFps,null);
   assert.equal(typeof state.enabled,'boolean');
   assert(state.settings && state.status && result.content[0].text.includes(state.status));
   const {resources}=await call('resources/list');
@@ -95,7 +100,7 @@ try{
     ['train_home','global',['app']],['open_train','thread',['model','app']]
   ]){
     const tool=byName[name];
-    const uri='ui://four-seasons-train/'+type+'-v131.html';
+    const uri='ui://four-seasons-train/'+type+'-v132.html';
     assert.equal(tool.title,'四季列车');
     assert.equal(tool.icons[0].src,'data:image/png;base64,'+icon);
     assert.deepEqual(tool._meta.ui,{resourceUri:uri,visibility});
@@ -125,7 +130,8 @@ try{
   for(const name of ['open_train','train_home',get.name]){
     assert((await invoke(name,{season:'winter'})).isError);
   }
-  for(const patch of [undefined,{}, {speed:-1}, {paused:1}, {zoom:.49}, {season:'rain'}, {fps:9.5}, {patch:{wind:1}}, {path:'here'}]){
+  for(const patch of [undefined,{}, {speed:-1}, {paused:1}, {zoom:.49}, {season:'rain'},
+      {fps:7}, {fps:9.5}, {fps:61}, {effectiveFps:30}, {drawFps:60}, {patch:{wind:1}}, {path:'here'}]){
     const rejected=await invoke(set.name,patch);
     assert(rejected.isError && !rejected.content[0].text.includes(state.status),JSON.stringify(patch));
   }
@@ -137,7 +143,7 @@ try{
   await call('resources/read',{},-32602);
 
   if(process.platform==='win32'){
-    // Read-only queries against an isolated fixture, never launch this stub.
+    // Only edit preferences while disabled. Never launch the isolated stub.
     const home=join(profile,'FourSeasonsTrain'),app=join(home,'app'),overlay=join(home,'overlay');
     const exe=join(app,'FourSeasonsTrain.exe'),receipt=join(app,'overlay.json');
     const settings=join(overlay,'settings.json'),status=join(overlay,'status.json');
@@ -146,18 +152,53 @@ try{
     try{
       writeFileSync(exe,'test');
       writeFileSync(receipt,JSON.stringify({protocol:1,sha256:createHash('sha256').update('test').digest('hex')}));
-      writeFileSync(settings,JSON.stringify({enabled:true,revision:'test'}));
+      writeFileSync(settings,JSON.stringify({enabled:false,fps:24,season:'spring'}));
+      assert.equal((await invoke(set.name,{speed:.8})).structuredContent.settings.fps,24);
+      for(const fps of [8,15,18,20,30,40,60]){
+        const saved=(await invoke(set.name,{fps})).structuredContent;
+        assert.equal(saved.settings.fps,fps);
+        assert.equal(saved.settings.season,'spring');
+        assert.equal(saved.enabled,false);
+        assert.equal(saved.drawFps,null);
+      }
+      const prefs={enabled:true,revision:'test',fps:60};
+      writeFileSync(settings,JSON.stringify(prefs));
       const sample=async (patch,stale=false)=>{
         writeFileSync(status,JSON.stringify({pid:process.pid,ready:true,revision:'test',attached:true,
           aligned:true,inputTransparent:true,aboveHost:true,drawn:true,...patch}));
         if(stale) utimesSync(status,1,1);
         return (await invoke(get.name,{})).structuredContent;
       };
-      assert.equal((await sample({})).attached,true);
-      for(const result of [await sample({aboveHost:false}),await sample({drawn:false}),await sample({},true)]){
+      const noSample=result=>{
+        assert.equal(result.drawFps,null);
+        assert.equal(result.effectiveFps,null);
+      };
+      const legacy=await sample({settings:{fps:40}});
+      assert.equal(legacy.attached,true);
+      assert(legacy.status.includes('40 FPS'));
+      noSample(legacy);
+      const reading={drawFps:59.9,effectiveFps:60};
+      const foreground=await sample(reading);
+      assert.equal(foreground.drawFps,59.9);
+      assert.equal(foreground.effectiveFps,60);
+      const background=await sample({drawFps:30.1,effectiveFps:30});
+      assert.equal(background.settings.fps,60);
+      assert.equal(background.effectiveFps,30);
+      assert.equal(background.drawFps,30.1);
+      assert.equal((await sample({effectiveFps:30})).drawFps,null);
+      assert.equal((await sample({effectiveFps:60,drawFps:0})).drawFps,null);
+      assert.equal((await sample({effectiveFps:60,drawFps:999})).drawFps,null);
+      noSample(await sample({effectiveFps:'60',drawFps:'30'}));
+      noSample(await sample({effectiveFps:61,drawFps:-1}));
+      noSample(await sample({...reading,reducedMotion:true}));
+      for(const result of [await sample({...reading,aboveHost:false}),await sample({...reading,drawn:false}),
+          await sample({...reading,revision:'old'}),await sample(reading,true)]){
         assert.equal(result.attached,false);
         assert(!result.status.includes('正在运行'));
+        noSample(result);
       }
+      writeFileSync(settings,JSON.stringify({...prefs,paused:true}));
+      noSample(await sample(reading));
     }finally{
       for(const p of [settings,status,exe,receipt]){try{unlinkSync(p);}catch(e){if(e.code!=='ENOENT') throw e;}}
       for(const p of [overlay,app,home]) rmdirSync(p);

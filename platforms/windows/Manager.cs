@@ -41,6 +41,9 @@ namespace FourSeasonsTrain
         long nextProbe, lastSeen, lastDraw, nextStatus;
         bool sceneReady, reducedMotion;
         string drawnRevision;
+        int frameLimit=60;
+        double? drawFps;
+        int EffectiveFps => Math.Min(prefs.fps,frameLimit);
         DateTime settingsTime;
         string revision;
 
@@ -175,17 +178,27 @@ namespace FourSeasonsTrain
                     case "paint":
                         if(!isPanel && (value as string)==revision){
                             bool first=!layerLoaded,changed=drawnRevision!=revision;
+                            bool hadSample=drawFps.HasValue;
+                            if(data.TryGetValue("effectiveFps",out var cap) && cap is int rate && rate==EffectiveFps){
+                                drawFps=null;
+                                if(data.TryGetValue("drawFps",out var sample) &&
+                                    (sample is decimal || sample is double || sample is int)){
+                                    double fps=Convert.ToDouble(sample);
+                                    if(fps>0 && fps<=120) drawFps=fps;
+                                }
+                            }
                             lastDraw=lifetime.ElapsedMilliseconds;
                             drawnRevision=revision;
                             layerLoaded=true;
                             if(first){
                                 Tick();
                                 if(!attached) Send(web,"suspend",true);
-                            }else if(Program.Overlay && changed) WriteStatus();
+                            }else if(Program.Overlay && (changed || hadSample!=drawFps.HasValue)) WriteStatus();
                         }
                         break;
                     case "reducedMotion" when !isPanel:
                         reducedMotion=value is bool reduced && reduced;
+                        drawFps=null;
                         break;
                     case "season" when !isPanel:
                         if(value is string name && Array.IndexOf(SceneOptions.Seasons,name)>=0){
@@ -256,6 +269,7 @@ namespace FourSeasonsTrain
                 if(data==null || !data.TryGetValue("enabled",out var enabled) || !(enabled is bool on) || !on) return false;
                 revision=data.TryGetValue("revision",out var rev)?rev as string:null;
                 prefs=requested;
+                drawFps=null;
                 settingsTime=info.LastWriteTimeUtc;
                 if(sceneReady) Send(layer.View.CoreWebView2,"settings",prefs,false,revision);
                 WriteStatus();
@@ -299,6 +313,16 @@ namespace FourSeasonsTrain
                 targetPid=Native.ProcessId(target);
             }
         }
+        // Keep focus changes independent of user settings and the season clock.
+        void UpdateFrameLimit(bool focused){
+            int limit=focused?60:30;
+            if(frameLimit==limit) return;
+            int previous=EffectiveFps;
+            frameLimit=limit;
+            if(previous!=EffectiveFps) drawFps=null;
+            Send(layer.View.CoreWebView2,"frameLimit",frameLimit);
+            nextStatus=0;
+        }
         void Follow(){
             IntPtr focus=Native.GetForegroundWindow();
             Track(focus);
@@ -309,10 +333,14 @@ namespace FourSeasonsTrain
             if(show && !focused) show=Program.Overlay && Native.Uncovered(target,layer.Hwnd,rect);
             bool waitingForOrder=show && !layer.Follow(target,rect);
             show=show && !waitingForOrder;
-            if(show) layer.Paint(prefs);
+            if(show){
+                UpdateFrameLimit(focused);
+                layer.Paint(prefs);
+            }
             else if(layerLoaded && layer.IsVisible) layer.Hide();
             if(attached!=show){
                 attached=show;
+                drawFps=null;
                 if(layerLoaded) Send(layer.View.CoreWebView2,"suspend",!show);
             }
             string next=!prefs.enabled?"主题已关闭 · 已恢复原貌":!layerLoaded?"正在准备画面":
@@ -341,8 +369,10 @@ namespace FourSeasonsTrain
             bool detected=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
             bool aboveHost=aligned && Native.InFront(layer.Hwnd,target,layerRect);
             bool drawn=Drawn();
+            bool playing=aboveHost && drawn && !prefs.paused && !reducedMotion;
             var result=new {pid=Process.GetCurrentProcess().Id,revision,ready=layerLoaded,detected,
                 attached=attached && aboveHost && drawn,aligned,aboveHost,drawn,reducedMotion,inputTransparent=Native.PassesInput(layer.Hwnd),
+                effectiveFps=playing?(int?)EffectiveFps:null,drawFps=playing?drawFps:null,
                 centerHitsCodex=pass,settings=prefs,status};
             try{
                 var path=Path.Combine(Program.Store,"status.json");
