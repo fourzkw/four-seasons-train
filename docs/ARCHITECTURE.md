@@ -17,7 +17,7 @@ platforms/
   shared/                无工具栏背景页、消息与参数适配
   wallpaper/             网页壁纸属性和宿主事件
   dsh/                   模块入口、生命周期、控制面板和样式
-  codex/                 主题色板及离线选色器源码
+  codex/                 侧栏应用、主题色板及离线选色器源码
   windows/               WPF 托盘管理器、WebView2 图层、控制面板和自测
 plugins/four-seasons-train/  可直接安装的 Codex 插件和技能
 .agents/plugins/         Codex 插件市场清单
@@ -46,6 +46,12 @@ python qa/platforms.py
 
 浏览器回归测试需要本机 Google Chrome。第一组覆盖可移植版、模拟 Toy 容器、触控、音乐、四季循环、破壁和 WebGL 丢失回退。第二组覆盖离线滑动换季、Wallpaper Engine 属性回调与暂停、Codex 预览和 DSH 挂载及清理。浏览器模拟不能替代各宿主的终端验收。
 
+## Codex 侧栏应用
+
+`platforms/codex/panel.html` 和 `panel.js` 直接复用共享场景。运行 `node build.mjs --codex` 更新插件内的单文件页面。插件根目录的 `.mcp.json` 让 Codex 从插件目录启动 `node ./mcp/server.mjs`。服务只通过标准输入输出提供本地资源和 `open_train` 工具，使用 [全局和会话入口](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#global-entrypoint)。面板直接在宿主的沙盒中绘制，不依赖 Windows 管理器。
+
+运行 `node qa/codex-mcp.mjs` 检查协议协商、入口、工具、资源及退出。运行 `python qa/platforms.py` 检查窄屏、场景交互和禁用存储的沙盒。发布前还应在本地 Codex 检查两个入口的发现和页面读取。
+
 ## Windows 沉浸主题
 
 运行 `.\scripts\build-windows.ps1`。构建使用 Node.js、.NET SDK、.NET Framework 4.8 目标包和锁定版本的 WebView2 SDK。前端从共享场景生成两个本地页面，作为资源内嵌在程序中。独立的透明窗口只调整自身位置和样式，按宿主客户区尺寸对齐。只允许载入内嵌页面。面板与图层分别接收参数和暂停通知，单实例通过当前 Windows 会话中的命名事件接收命令。
@@ -61,7 +67,7 @@ Get-Content qa/review/native/test-results/checks.txt
 
 ## 发布
 
-1. 同步根目录、Codex 插件与 Windows 管理器版本号。DSH 包采用其自身的版本。运行 `python scripts/package.py` 可生成跨平台文件，在 Windows 上运行 `python scripts/package.py --windows` 可生成含 Windows 管理器的完整发布包。
+1. 同步根目录、Codex 插件、MCP 服务和页面握手中的版本号。DSH 包和 Windows 管理器保留各自的版本。运行 `python scripts/package.py` 可生成跨平台文件，在 Windows 上运行 `python scripts/package.py --windows` 可生成含 Windows 管理器的完整发布包。
 2. 复测 `release/` 下的压缩包并核对 `SHA256SUMS.txt`。仅发布清单内产物，避免将个人配置、调试日志或渲染视频打入包中。
 3. GitHub Release 与各平台审核分别进行。B 站更新使用 `dist/` 的单独预览流程，抖音使用 `out/douyin/`，壁纸导入时保持 `project.json` 和页面相邻。
 

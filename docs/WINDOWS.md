@@ -21,9 +21,9 @@
 - 管理器使用独立透明窗口，把 WebGL 动画叠在 Codex 客户区上方。图层允许鼠标穿透，按相对高度淡化，仍会轻微改变文字的对比度。它不读取聊天内容、不修改 Codex 程序文件，也不需要调试端口。切到其他程序或最小化时隐藏图层并暂停场景。控制面板打开时可同时预览效果。
 - 若只看到控制面板，确认主题开关已开、Codex 主窗口已还原并位于前台。Windows 的减少动画偏好会让场景保持静止。初次启动失败可查看 `%LOCALAPPDATA%\FourSeasonsTrain\error.log`。
 
-## 用 Codex 控制
+## 托盘程序与 Codex 插件
 
-可选安装 [四季列车插件](https://github.com/fourzkw/four-seasons-train/blob/main/docs/CODEX.md)。在新会话中说「把四季列车切换到夏林」或「暂停四季列车」。插件通过安装路径调用管理器，配色导入可以单独使用。
+从 1.2.0 起，[Codex 插件](https://github.com/fourzkw/four-seasons-train/blob/main/docs/CODEX.md)在侧栏或对话内提供独立场景。插件不会启动此托盘程序。只想使用应用内面板时，点击托盘中的「还原并退出」即可。
 
 也可以直接在 PowerShell 中控制。每次传一个参数，已运行时会通知同一个实例。
 

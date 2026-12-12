@@ -1,12 +1,18 @@
 # 四季列车 · Codex 主题
 
-## 在 Codex 窗口中显示动态列车
+## 在侧栏或对话中打开
 
-Windows x64 用户可[下载管理器](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)。完整解压并启动 `FourSeasonsTrain.exe` 即可体验。图层允许鼠标穿透，切走时自动隐藏。用托盘图标切换季节、调整云层或退出。无需导入桌面配色。
+1.2.0 起，插件用同一个 [MCP Apps 页面](https://developers.openai.com/plugins/build/extensions) 提供全局侧栏和会话入口。需要支持这些功能的 Codex 桌面版和 Node.js 20+。安装后重新打开客户端，点击左侧「四季列车」。若客户端折叠了入口，可查看「更多」，或在本地新会话中说「打开四季列车控制面板」。不同版本的入口排列可能不同。
 
-若要从对话直接控制，请按[安装说明](WINDOWS.md)执行压缩包内的 `install.ps1`，再安装下方的 Codex 插件。在新会话说「把四季列车切换到冬夜」或「打开四季列车控制面板」。插件与管理器分别发布，单独安装插件可以使用下方配色功能。
+全局入口打开完整场景。对话入口可以边聊天边看列车。每个面板独立绘制，不改变聊天区背景。在「场景参数」里设置季节、循环方式、车速和云层。按住车头、鸣笛按钮或 W 键鸣笛，按 H 或点右上角的按钮收起和恢复参数。页面会尝试把参数保存在本地，存储受限时仍可在当前面板内操作。
 
-## 先看配色
+### 为什么任务管理器里会有 Node
+
+Codex 通过[本机标准输入输出](https://developers.openai.com/plugins/deploy/desktop-only)启动插件。一个 Node 子进程向客户端列出两个入口，提供插件自带的图标和 HTML。它没有独立窗口，不监听端口，不读取对话，也不负责绘制动画。进程存续时间由客户端管理，关闭页面后客户端可能继续保留连接。无需启动 `FourSeasonsTrain.exe`。
+
+希望单独体验页面时，可用浏览器直接打开 [panel.html](../plugins/four-seasons-train/skills/train-themes/assets/panel.html)。离线文件不需要 Node。已经运行 1.1.0 [Windows 叠加层](WINDOWS.md)的用户可在托盘点「还原并退出」，保留安装文件不会影响插件。
+
+## 可选配色
 
 解压整个 `codex-themes.zip`，用浏览器打开 [主题预览](../plugins/four-seasons-train/skills/train-themes/assets/index.html)。选择春樱、夏林、秋日或冬夜，点击「复制桌面主题」。浏览器不允许直接写入剪贴板时，页面会选中主题代码，可手动复制。列车动画运行在这个本地预览页里。
 
@@ -30,7 +36,9 @@ codex plugin marketplace add fourzkw/four-seasons-train
 codex plugin add four-seasons-train@fourzkw
 ```
 
-也可在解压目录执行 `codex plugin marketplace add .`，再执行第二条命令。请保留目录里的 `.agents` 和 `.codex-plugin`。重开会话后可以说「用四季列车插件预览夏林，给我桌面主题代码」。插件提供 `train-themes` 技能。无需外部服务。
+已安装旧版时，先执行 `codex plugin marketplace upgrade fourzkw`，再执行 `codex plugin add four-seasons-train@fourzkw`。用 `codex plugin list --marketplace fourzkw` 检查版本和启用状态。
+
+本地安装也可在解压目录执行 `codex plugin marketplace add .`，再执行上方的第二条命令。完整保留 `.agents`、`.codex-plugin`、`.mcp.json`、`mcp/` 和 `skills/`。如果入口未加载，检查 `node --version`、插件开关和本地 MCP 权限，完全退出并重新打开客户端。
 
 ## Codex CLI 高亮
 

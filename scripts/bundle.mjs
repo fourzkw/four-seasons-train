@@ -46,12 +46,19 @@ export function interactive(target){
 export function background(host){
   const wallpaper=host==='wallpaper';
   const panel=host==='windows-panel';
+  const codexPanel=host==='codex-panel';
   const windows=host==='windows' || panel;
   const config=wallpaper ? {fps:30,pixels:2350000} : {fps:24,pixels:panel?220000:1450000};
   const modules=['railway','sound','fallback','sky','accents','crossing','scene'];
   const parts=['window.trainRenderBudget='+JSON.stringify(config)+';',
-    ...modules.map(file=>read('src/'+file+'.js')),read('platforms/shared/background.js'),
-    read(windows ? 'platforms/windows/bridge.js' : wallpaper ? 'platforms/wallpaper/controller.js' : 'platforms/shared/embedded.js')];
+    ...modules.map(file=>read('src/'+file+'.js')),read('platforms/shared/background.js')];
+  if(codexPanel){
+    parts.push(read('platforms/codex/panel.js'));
+    return read('platforms/codex/panel.html')
+      .replace('{{icon}}',readFileSync(path('publish/icon-128.png'),'base64'))
+      .replace('<!-- runtime -->',()=>parts.map(script).join('\n'));
+  }
+  parts.push(read(windows ? 'platforms/windows/bridge.js' : wallpaper ? 'platforms/wallpaper/controller.js' : 'platforms/shared/embedded.js'));
   if(panel) parts.push(read('platforms/windows/panel.js'));
   return read(panel?'platforms/windows/panel.html':'platforms/shared/background.html').replace('<!-- runtime -->',()=>parts.map(script).join('\n'));
 }

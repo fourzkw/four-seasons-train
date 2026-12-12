@@ -18,6 +18,7 @@ OUT = ROOT / 'release'
 OUT.mkdir(exist_ok=True)
 run(['node', 'build.mjs', '--all'], cwd=ROOT, check=True)
 run(['node', 'scripts/check.mjs'], cwd=ROOT, check=True)
+run(['node', 'qa/codex-mcp.mjs'], cwd=ROOT, check=True)
 version = json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version']
 assets = []
 
@@ -45,6 +46,7 @@ plugin='plugins/four-seasons-train/'
 assert version==json.loads((ROOT/plugin/'.codex-plugin/plugin.json').read_text(encoding='utf-8'))['version']
 assets_dir=plugin+'skills/train-themes/assets/'
 codex=['.agents/plugins/marketplace.json', plugin+'.codex-plugin/plugin.json', plugin+'LICENSE',
+       plugin+'.mcp.json',plugin+'mcp/server.mjs',assets_dir+'panel.html',
        plugin+'assets/icon.png', plugin+'skills/train-themes/SKILL.md',assets_dir+'index.html','docs/CODEX.md','docs/WINDOWS.md']
 for season in ('spring','summer','autumn','winter'):
     codex.extend([assets_dir+'desktop/'+season+'.txt',assets_dir+'cli/train-'+season+'.tmTheme'])

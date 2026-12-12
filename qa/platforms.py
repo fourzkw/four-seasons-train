@@ -1,5 +1,6 @@
 """Offline integration tests for the adapted editions. Build with --all first."""
 from pathlib import Path
+from html import escape
 from playwright.sync_api import sync_playwright
 import json
 import plistlib
@@ -111,11 +112,71 @@ def dsh(browser):
     p.close()
     print('PASS DSH mount, settings, disable and dispose')
 
+def sidebar(browser):
+    p=open_local(browser, THEMES/'panel.html')
+    p.wait_for_function("window.express && !express.paused")
+    assert p.evaluate("express.season==='autumn' && express.journey.loop==='smooth'")
+    p.locator('#loop [value=off]').click()
+    assert p.locator('#stay').is_disabled()
+    p.locator('#manual').select_option('gate')
+    p.locator('[data-season=winter]').click()
+    assert p.evaluate("express.transitioning && express.destination==='winter' && !crossing.hidden")
+    p.wait_for_function("express.season==='winter'")
+    p.locator('#pause').click()
+    p.locator('[data-season=summer]').click()
+    assert p.evaluate("express.paused && express.season==='summer'")
+    p.locator('#pause').click()
+    p.locator('#clouds').fill('1.4')
+    assert p.evaluate("express.params.clouds===1.4")
+    p.wait_for_timeout(270)
+    p.reload()
+    p.wait_for_function("window.express && express.params.clouds===1.4")
+    for w,h in [(320,500),(422,740),(1260,768)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        assert p.evaluate("settings.scrollWidth===settings.clientWidth && document.body.scrollWidth<=innerWidth")
+        p.locator('#close').click()
+        assert p.evaluate("landscape.clientWidth===innerWidth && landscape.clientHeight===innerHeight")
+        p.locator('#open').click()
+    p.keyboard.down('w')
+    assert p.locator('#whistle').evaluate("b=>b.classList.contains('active')")
+    p.keyboard.up('w')
+    assert not p.locator('#whistle').evaluate("b=>b.classList.contains('active')")
+    p.locator('summary').click()
+    p.locator('#reset').click()
+    assert p.evaluate("express.season==='autumn' && express.params.clouds===1 && express.params.zoom===.75")
+    p.close()
+
+    # MCP Apps may isolate the document in an origin-less sandbox.
+    p=browser.new_page(offline=True)
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    html="""<script>
+        addEventListener('message',({source,data})=>{
+          if(data.method==='ui/initialize') source.postMessage({
+            jsonrpc:'2.0',id:data.id,result:{protocolVersion:'2026-01-26',hostContext:{displayMode:'inline'}}
+          },'*');
+          if(data.method==='ui/notifications/initialized') window.didInit=true;
+          if(data.method==='ui/notifications/size-changed') window.receivedHeight=data.params.height;
+        });
+      </script><iframe sandbox="allow-scripts" width="430" height="620" srcdoc="PANEL"></iframe>"""
+    html=html.replace('PANEL',escape((THEMES/'panel.html').read_text(encoding='utf-8')))
+    # Supply a parent origin for the sandbox without opening a network connection.
+    origin='https://train-panel.test/'
+    p.route(origin,lambda route: route.fulfill(body=html,content_type='text/html;charset=utf-8'))
+    p.goto(origin)
+    p.wait_for_function("window.didInit && window.receivedHeight>300",timeout=5500)
+    f=p.frame_locator('iframe')
+    f.locator('#pause').click()
+    f.locator('[data-season=spring]').click()
+    assert f.locator('[data-season=spring]').get_attribute('aria-pressed')=='true'
+    p.close()
+    print('PASS Codex panel, resizing, whistle, settings and sandboxed MCP Apps handshake')
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')
     douyin(browser)
     wallpaper(browser)
     codex(browser)
+    sidebar(browser)
     dsh(browser)
     browser.close()
 assert not errors,errors

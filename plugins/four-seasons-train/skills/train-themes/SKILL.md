@@ -1,19 +1,19 @@
 ---
 name: train-themes
-description: Enable, switch seasons, pause or close the 四季列车 (Four Seasons Train) immersive Windows companion. Also preview and import the named train collection's desktop colors or install its CLI syntax palettes.
+description: Open the 四季列车 (Four Seasons Train) app in Codex, explain the panel's season, cloud, speed and whistle controls, or preview and import the named collection's desktop and CLI palettes.
 ---
 
 # 四季列车主题
 
 Resolve assets relative to this file. Spring (春樱) is light. Summer (夏林), autumn (秋日) and winter (冬夜) are dark. Default to autumn for an unspecified preview.
 
-## Windows immersive mode
+## Four Seasons Train in Codex
 
-For requests about the moving train in the Codex window, use the installed companion at `%LOCALAPPDATA%\FourSeasonsTrain\app\FourSeasonsTrain.exe`. For an explicit control request, run it with exactly one documented argument. The default or `--show` opens the control panel. `--enable` and `--disable` turn the effect on and off. `--spring`, `--summer`, `--autumn` and `--winter` select a season and enable the layer. `--pause` and `--resume` control motion. `--quit` restores the window and exits. For cloud, loop, speed or strength adjustments, open the panel.
+For a request to open the train or its controls, call the plugin's `open_train` tool once with `{}`. The same app has a global sidebar entry and a conversation panel entry titled 四季列车. In a desktop client, the [direct link](codex://plugins/four-seasons-train@fourzkw/app/open_train) opens the global entry. If the tool and link are unavailable, provide the local `assets/panel.html` link for an offline preview. Do not launch a separate app or local HTTP server for this.
 
-Check the executable exists before starting it. If absent, link to the [Windows release](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip) and [setup guide](https://github.com/fourzkw/four-seasons-train/blob/main/docs/WINDOWS.md). This is a separate local app. Only install it when requested. A plain Codex plugin installation supplies this skill and color assets.
+Animation and controls are local to each panel. Users can select a season, set 四季循环 to 固定, 无感 or 破壁, adjust the sliders, or press H to hide and restore the controls. Press and hold 鸣笛, the locomotive, or W to sound the whistle. The tool opens a panel, it does not change another panel's settings or the surrounding chat. Give the relevant control location for requests to change these parameters. Never report a change based only on opening the tool.
 
-To verify a running instance use `--status` and read the refreshed `%LOCALAPPDATA%\FourSeasonsTrain\status.json`. When Codex loses focus the layer can be hidden. Report whether the layer is attached or waiting. For quit, verify the companion exited. The layer is rendered over the window, so opacity also affects foreground content.
+The optional Windows tray program is a separate legacy overlay. Do not start it to open the Codex panel. Only use the [Windows guide](https://github.com/fourzkw/four-seasons-train/blob/main/docs/WINDOWS.md) for requests explicitly about the Windows tray program.
 
 ## Color palettes
 

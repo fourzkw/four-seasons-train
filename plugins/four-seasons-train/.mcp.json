@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "four_seasons_train": {
+      "command": "node",
+      "args": ["./mcp/server.mjs"],
+      "cwd": "./"
+    }
+  }
+}

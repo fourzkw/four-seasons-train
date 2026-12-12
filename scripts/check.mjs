@@ -15,7 +15,8 @@ const picker=read(themeAssets+'/index.html');
 const desktop=read('四季列车.html');
 const scene=read('out/manager-web/scene.html');
 const panel=read('out/manager-web/panel.html');
-for(const [name,page] of Object.entries({toy,mobile,wallpaper,picker,desktop,scene,panel})){
+const sidebar=read(themeAssets+'/panel.html');
+for(const [name,page] of Object.entries({toy,mobile,wallpaper,picker,desktop,scene,panel,sidebar})){
   assert(!/<script\s+src=|<link rel="stylesheet"/.test(page),name);
   const blocks=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert(blocks.length,name);
@@ -26,6 +27,11 @@ for(const page of [scene,panel]){
   assert(!/https?:\/\/|data:audio\//.test(page));
 }
 assert(panel.includes('window.trainPanel=') && !scene.includes('window.trainPanel='));
+assert(sidebar.includes('ui/initialize') && sidebar.includes('window.trainBackdrop='));
+assert(!/https?:\/\/|<iframe|chrome\.webview|FourSeasonsTrain\.exe|{{icon}}/.test(sidebar));
+const mcp=json(plugin+'/.mcp.json').mcpServers.four_seasons_train;
+assert.equal(mcp.command,'node');
+assert(size(plugin+'/'+mcp.args[0])>0);
 assert(size('dist/index.html')<1024**2 && toy.includes('setContainerMode'));
 const songNames=[...toy.matchAll(/'\.\/music\/([\w-]+\.mp3)'/g)].map(m=>m[1]);
 assert.equal(songNames.length,6);
@@ -62,4 +68,4 @@ for(const season of ['spring','summer','autumn','winter']){
   for(const c of [theme.ink,theme.surface,theme.accent,...Object.values(theme.semanticColors)]) assert(/^#[a-f0-9]{6}$/i.test(c));
   assert(read(themeAssets+'/cli/train-'+season+'.tmTheme').includes(theme.surface));
 }
-console.log('PASS: portable, Toy, Douyin, Wallpaper Engine, DSH, Codex, Windows scenes');
+console.log('PASS: portable, Toy, Douyin, Wallpaper Engine, DSH, Codex sidebar and palettes, Windows scenes');

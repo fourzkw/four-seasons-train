@@ -29,5 +29,6 @@ for(const [season,t] of Object.entries(themes)){
 const data='const themes='+JSON.stringify(themes)+';\nconst scene='+JSON.stringify(background('codex'))+';\n';
 const picker=read('platforms/codex/picker.html').replace('<!-- picker -->',()=>script(data+read('platforms/codex/picker.js')));
 write(dest+'/index.html',picker);
+write(dest+'/panel.html',background('codex-panel'));
 copy('publish/icon-128.png',plugin+'/assets/icon.png');
 copy('LICENSE',plugin+'/LICENSE');
