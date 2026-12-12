@@ -129,13 +129,16 @@ def sidebar(browser):
           zoom:.75,height:0,detail:7,wind:1};
         window.reads=0;
         window.writes=[];
+        window.attached=true;
         addEventListener('message',({source,data})=>{
           if(source!==document.querySelector('iframe').contentWindow || data.jsonrpc!=='2.0') return;
+          if(data.id==='close'){window.didClose=true;return;}
           const reply=result=>source.postMessage({jsonrpc:'2.0',id:data.id,result},'*');
           if(data.method==='ui/initialize') return reply({protocolVersion:'2026-01-26',
             hostCapabilities:{serverTools:{}},hostContext:{displayMode:'inline'}});
           if(data.method==='ui/notifications/initialized') window.didInit=true;
           if(data.method!=='tools/call') return;
+          if(window.releaseRead) throw Error('overlapping background requests');
           const {name,arguments:patch}=data.params;
           if(name==='get_train_background') ++reads;
           else if(name==='set_train_background'){
@@ -147,9 +150,13 @@ def sidebar(browser):
             }
             Object.assign(prefs,patch);
           }else throw Error('unexpected tool '+name);
-          reply({content:[],structuredContent:{available:true,enabled:prefs.enabled,
-            ready:prefs.enabled,attached:prefs.enabled,settings:prefs,
-            status:prefs.enabled?'已贴合聊天窗口':'已关闭'}});
+          const result={content:[],structuredContent:{available:true,enabled:prefs.enabled,
+            ready:prefs.enabled,attached:prefs.enabled && attached,settings:{...prefs},
+            status:!prefs.enabled?'已关闭':attached?'已贴合聊天窗口':'等待窗口恢复'}};
+          if(name==='get_train_background' && window.holdNext){
+            window.holdNext=false;
+            window.releaseRead=()=>{delete window.releaseRead;reply(result);};
+          }else reply(result);
         });
       </script><iframe sandbox="allow-scripts" width="430" height="620" srcdoc="PANEL"></iframe>"""
     html=html.replace('PANEL',escape((THEMES/'panel.html').read_text(encoding='utf-8')))
@@ -167,6 +174,41 @@ def sidebar(browser):
         assert f.locator('body').evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
     f.locator('#enabled').click()
     p.wait_for_function("prefs.enabled && writes.length>0")
+    f.locator('#status[data-state=on]').wait_for()
+    # A season can change automatically or the overlay can detach without a user action.
+    p.evaluate("()=>{prefs.season='summer';window.attached=false}")
+    f.locator('#status[data-state=waiting]').filter(has_text='等待窗口恢复').wait_for()
+    f.locator('[data-season=summer][aria-pressed=true]').wait_for()
+    assert p.evaluate('writes.length===1')
+
+    # Stop polling an offscreen inline card, and refresh immediately on return.
+    def show_card(visible):
+        p.locator('iframe').evaluate("""(el,visible)=>new Promise(resolve=>{
+          el.style.transform=visible?'':'translateY(2000px)';
+          const observer=new IntersectionObserver(([entry])=>{
+            if(entry.isIntersecting===visible){observer.disconnect();resolve();}
+          });
+          observer.observe(el);
+        })""",visible)
+    show_card(False)
+    reads=p.evaluate('reads')
+    # The sandboxed srcdoc runs on its own clock. Wait past one real poll.
+    p.wait_for_timeout(3400)
+    assert p.evaluate('reads')==reads
+    p.evaluate("window.attached=true")
+    show_card(True)
+    f.locator('#status[data-state=on]').wait_for()
+
+    # Delay one poll past an edit. The stale reply must not replace the new value.
+    p.evaluate("window.holdNext=true")
+    p.wait_for_function('!!window.releaseRead')
+    f.locator('#strength').fill('32')
+    p.wait_for_timeout(200)
+    assert f.locator('#strength').input_value()=='32' and p.evaluate('writes.length===1')
+    p.evaluate('releaseRead()')
+    p.wait_for_function('prefs.strength===32')
+    f.locator('#status[data-state=on]').wait_for()
+    assert f.locator('#strength').input_value()=='32'
     f.locator('#loop [value=off]').click()
     p.wait_for_function("prefs.loop==='off'")
     assert f.locator('#stay').is_disabled()
@@ -195,8 +237,20 @@ def sidebar(browser):
     p.wait_for_function('prefs.enabled && !prefs.paused && prefs.season==="autumn" && prefs.clouds===1 && prefs.strength===26')
     f.locator('#enabled').click()
     p.wait_for_function('!prefs.enabled')
+    f.locator('#status').filter(has_text='已关闭').wait_for()
+    reads=p.evaluate('reads')
+    p.wait_for_timeout(3400)
+    assert p.evaluate('reads')==reads
+    f.locator('#enabled').click()
+    f.locator('#status[data-state=on]').wait_for()
+    p.evaluate("""document.querySelector('iframe').contentWindow.postMessage({
+      jsonrpc:'2.0',id:'close',method:'ui/resource-teardown',params:{}},'*')""")
+    p.wait_for_function('window.didClose')
+    reads=p.evaluate('reads')
+    p.wait_for_timeout(3400)
+    assert p.evaluate('reads')==reads
     p.close()
-    print('PASS Codex controls only, sandboxed MCP handshake, background commands and failure recovery')
+    print('PASS Codex controls, live background status, queued edits, visibility, retry and teardown')
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')

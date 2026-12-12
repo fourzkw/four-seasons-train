@@ -67,6 +67,16 @@ namespace FourSeasonsTrain
             Assert(Native.GetForegroundWindow()!=layer.Hwnd,"no focus");
             Assert(await SceneMatches("express.season==='autumn' && !express.paused"),"autumn");
             TestPicture(sample);
+            // Reproduce a click that pushes the unfocusable scene behind its host.
+            Dispatch("summer");
+            Assert(Native.SetWindowPos(layer.Hwnd,new IntPtr(1),0,0,0,0,0x213) &&
+                !Native.InFront(layer.Hwnd,sampleHandle,r),"simulate covered layer on manual season change");
+            WriteStatus();
+            var covered=SceneOptions.Json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(
+                File.ReadAllText(Path.Combine(Program.Store,"status.json")));
+            Assert(!(bool)covered["attached"] && !(bool)covered["aboveHost"],"covered layer not reported as attached");
+            await WaitFor(()=>attached && Native.InFront(layer.Hwnd,sampleHandle,r) && Drawn(),"restore order after season change");
+            Assert(Native.PassesInput(layer.Hwnd),"no input interception after recovery");
             sample.Width=626;sample.Height=412;sample.Left+=24;
             await Task.Delay(300);
             Assert(Native.GetWindowRect(layer.Hwnd,out var b) && Native.Bounds(sampleHandle,out var a) && a.Equals(b),"move and resize");

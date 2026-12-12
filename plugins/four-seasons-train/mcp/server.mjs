@@ -9,7 +9,7 @@ const mimeType='text/html;profile=mcp-app';
 const panel=new URL('../skills/train-themes/assets/panel.html',import.meta.url);
 const icon=readFileSync(new URL('../assets/icon.png',import.meta.url),'base64');
 const icons=[{src:'data:image/png;base64,'+icon,mimeType:'image/png',sizes:['128x128']}];
-const serverInfo={name:'four-seasons-train',title,version:'1.3.0',icons};
+const serverInfo={name:'four-seasons-train',title,version:'1.3.1',icons};
 const capabilities={tools:{},resources:{}};
 const readOnly={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 const empty={type:'object',properties:{},additionalProperties:false};
@@ -36,7 +36,7 @@ const fields={
 const surfaces=[
   {name:'train_home',type:'global',visibility:['app']},
   {name:'open_train',type:'thread',visibility:both}
-].map(s=>({...s,uri:'ui://four-seasons-train/'+s.type+'-v130.html'}));
+].map(s=>({...s,uri:'ui://four-seasons-train/'+s.type+'-v131.html'}));
 const resources=surfaces.map(({uri,type})=>({
   uri,name:type+'.html',title,mimeType,
   _meta:{

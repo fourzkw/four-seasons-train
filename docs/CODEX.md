@@ -3,7 +3,7 @@
 ## 让列车覆盖整个聊天窗口
 
 1. 需要 Windows x64、.NET Framework 4.8、WebView2 运行时、Node.js 20+ 和支持 [MCP Apps](https://developers.openai.com/plugins/build/extensions) 的 ChatGPT 桌面客户端。先关闭旧版托盘程序或在当前面板关掉聊天背景。
-2. [下载 Windows 绘图组件](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压，在解压目录打开 PowerShell 运行 `.\install.ps1`。插件和组件都需 1.3.0 或更高版本。无需打开开始菜单里的托盘程序。
+2. [下载 Windows 绘图组件](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压，在解压目录打开 PowerShell 运行 `.\install.ps1`。插件和组件都需 1.3.1 或更高版本。无需打开开始菜单里的托盘程序。
 3. 按下方说明安装或更新插件。到本地会话发送「开启四季列车聊天背景」，或在「更多」中查找 **四季列车** 并打开背景开关。如果客户端支持固定，可以把入口固定到左侧。桌面链接为 `codex://plugins/four-seasons-train@fourzkw/app/train_home`。
 4. 面板中选择春樱、夏林、秋日或冬夜，调整浓度、车速、云层和循环方式。文字难读时降低画面浓度，并开启「淡化文字区与输入区」。选择「固定」即可停留在一季。面板收起后动画继续播放。
 

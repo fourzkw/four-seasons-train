@@ -37,7 +37,7 @@ namespace FourSeasonsTrain
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int index, int value);
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int message, IntPtr w, IntPtr l);
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int limit);
-        [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x,int y,int width,int height,uint flags);
+        [DllImport("user32.dll",SetLastError=true)] internal static extern bool SetWindowPos(IntPtr h, IntPtr after, int x,int y,int width,int height,uint flags);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out int value, int size);
 
         const int Style=-20, Layered=0x80000, Transparent=0x20, NoActivate=0x8000000, ToolWindow=0x80, Topmost=8;
@@ -101,6 +101,10 @@ namespace FourSeasonsTrain
         internal static string LastPositionError {get;private set;}
         internal static bool Occludes(IntPtr hwnd,Rect scene){
             if(!IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
+            // A transparent, click-through HUD can span the entire virtual
+            // desktop. Its bounding box says nothing about chat visibility.
+            const int passive=Layered|Transparent|NoActivate;
+            if((GetWindowLong(hwnd,Style)&passive)==passive) return false;
             if(DwmGetWindowAttribute(hwnd,14,out int cloaked,4)==0 && cloaked!=0) return false;
             return GetWindowRect(hwnd,out Rect r) && r.Left<scene.Right && r.Right>scene.Left &&
                 r.Top<scene.Bottom && r.Bottom>scene.Top;
@@ -117,6 +121,26 @@ namespace FourSeasonsTrain
             }
             return h==IntPtr.Zero;
         }
+        // Get the nearest window in front of the chat that can actually cover it.
+        // Skip invisible windows and applications on a different monitor.
+        static IntPtr Above(IntPtr target,IntPtr layer,Rect rect){
+            var h=GetWindow(target,Previous);
+            for(int i=0;i<256 && h!=IntPtr.Zero && h!=layer;i++){
+                if(Occludes(h,rect)) break;
+                h=GetWindow(h,Previous);
+            }
+            return h;
+        }
+        internal static bool InFront(IntPtr layer,IntPtr target,Rect rect){
+            return layer!=IntPtr.Zero && target!=IntPtr.Zero && IsWindowVisible(layer) &&
+                (GetWindowLong(layer,Style)&Topmost)==0 && Above(target,layer,rect)==layer;
+        }
+        const uint Reorder=NoFocus|NoOwnerOrder|NoMove|NoSize;
+        static bool NormalBand(IntPtr layer){
+            if((GetWindowLong(layer,Style)&Topmost)==0) return true;
+            return SetWindowPos(layer,new IntPtr(-2),0,0,0,0,Reorder) &&
+                (GetWindowLong(layer,Style)&Topmost)==0;
+        }
         internal static bool Attach(IntPtr layer, IntPtr target, Rect rect){
             LastPositionError="style";
             if((GetWindowLong(layer,Style)&(Transparent|NoActivate))!=(Transparent|NoActivate)) return false;
@@ -129,19 +153,21 @@ namespace FourSeasonsTrain
                     LastPositionError="move "+Marshal.GetLastWin32Error();
                 }else LastPositionError="bounds";
             }
-            var previous=GetWindow(target,Previous);
-            // Hidden system windows are not valid insertion anchors on all desktops.
-            // Keep the scene behind any visible window overlapping the host.
-            for(int i=0;i<256 && previous!=IntPtr.Zero && previous!=layer;i++){
-                if(Occludes(previous,rect)) break;
-                previous=GetWindow(previous,Previous);
-            }
-            if(previous==layer) return true;
-            // HWND_TOP stays below other applications' always-on-top windows.
+            if(!NormalBand(layer)) return false;
+            var previous=Above(target,layer,rect);
+            if(previous==layer) return IsWindowVisible(layer);
+            // Windows can accept HWND_TOP but leave a no-activate overlay behind
+            // the foreground app. Always check the resulting order.
             if(previous!=IntPtr.Zero && (GetWindowLong(previous,Style)&Topmost)!=0) previous=IntPtr.Zero;
-            if(SetWindowPos(layer,previous,0,0,0,0,NoFocus|NoOwnerOrder|NoMove|NoSize)) return true;
-            LastPositionError="order "+Marshal.GetLastWin32Error();
-            return false;
+            SetWindowPos(layer,previous,0,0,0,0,Reorder);
+            if(InFront(layer,target,rect)) return true;
+            LastPositionError="order";
+            // Re-enter the ordinary window band at its front. Only touch our
+            // own window, never activate it or leave it pinned over other apps.
+            if(!Uncovered(target,layer,rect) || (GetWindowLong(target,Style)&Topmost)!=0) return false;
+            if(!SetWindowPos(layer,new IntPtr(-1),0,0,0,0,Reorder)) return false;
+            if(!NormalBand(layer)){NormalBand(layer);return false;}
+            return InFront(layer,target,rect);
         }
     }
 }

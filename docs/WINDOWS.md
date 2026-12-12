@@ -6,7 +6,7 @@
 
 ## 从 ChatGPT 或 Codex 面板控制
 
-在 Windows x64 上安装 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。下载并完整解压 1.3.0 或更高版本的 Windows 包，在解压目录的 PowerShell 里运行 `.\install.ps1`。发行包未做代码签名。请先关闭旧的背景或退出托盘管理器。
+在 Windows x64 上安装 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。下载并完整解压 1.3.1 或更高版本的 Windows 包，在解压目录的 PowerShell 里运行 `.\install.ps1`。发行包未做代码签名。请先关闭旧的背景或退出托盘管理器。
 
 按 [Codex 安装说明](https://github.com/fourzkw/four-seasons-train/blob/main/docs/CODEX.md) 安装同版本插件并开启聊天背景。插件将自动启动绘图组件，不显示托盘图标和额外控制窗口。默认从秋日出发，画面浓度 26%。组件使用 `%LOCALAPPDATA%\FourSeasonsTrain\overlay` 保存插件设置、运行状态和 WebView2 缓存。首次安装时开关默认关闭。
 

@@ -169,12 +169,14 @@
   ];
   const seasons=[...document.querySelectorAll('[data-season]')];
   const state={...defaults,enabled:false};
-  let confirmed=null,writing=false,reading=false,connected=false,closed=false,failed=false;
+  let confirmed=null,busy=false,connected=false,closed=false,failed=false,inView=true;
   let pending={},version=0,debounce,poll,attempts=0;
   const dirty=()=>Object.keys(pending).length>0;
   const editable=()=>connected && !closed && !failed && confirmed?.available===true;
+  const visible=()=>inView && !document.hidden;
+  const dragging=()=>document.querySelector('input[type=range]:active');
   function status(text,mode=''){
-    $('status').textContent=text;
+    if($('status').textContent!==text) $('status').textContent=text;
     $('status').dataset.state=mode;
   }
   function select(field){
@@ -203,7 +205,7 @@
     $('stay').disabled=state.loop==='off';
     for(const [field,,lo,hi,step,unit] of ranges){
       const input=$(field);
-      input.value=state[field];
+      if(input.valueAsNumber!==state[field] && !input.matches(':active')) input.value=state[field];
       input.style.setProperty('--val',(input.valueAsNumber-lo)/(hi-lo)*100+'%');
       $(field+'Out').value=input.valueAsNumber.toFixed(step===1?0:step===.1?1:2)+unit;
     }
@@ -218,8 +220,8 @@
     Object.assign(state,defaults,snapshot.settings,{enabled:!!snapshot.enabled},pending);
     $('retry').hidden=snapshot.available;
     render();
-    clearTimeout(poll);
     const loading=snapshot.available && snapshot.enabled && !snapshot.ready;
+    if(!loading) attempts=0;
     if(dirty()){
       status('正在应用设置…','waiting');
     }else if(!snapshot.available){
@@ -228,10 +230,7 @@
       status(snapshot.status || '背景已关闭');
     }else if(loading){
       status(snapshot.status || '正在准备背景…','waiting');
-      if(attempts<5){
-        attempts++;
-        poll=setTimeout(refresh,1500);
-      }else $('retry').hidden=false;
+      if(++attempts>5) $('retry').hidden=false;
     }else{
       status(snapshot.status || (snapshot.attached?(state.paused?'已暂停':'正在行驶'):'等待聊天窗口'),
         snapshot.attached?'on':'waiting');
@@ -248,7 +247,16 @@
     render();
   }
 
-  // One active write at most. Inputs changed while waiting take priority over an older response.
+  // Schedule from the completed request. A slow host never accumulates extra reads.
+  function schedule(){
+    clearTimeout(poll);
+    if(!editable() || !visible() || !confirmed.enabled) return;
+    poll=setTimeout(refresh,attempts>5?6000:confirmed.ready?3000:1500);
+  }
+  function visibility(){
+    clearTimeout(poll);
+    if(visible() && !failed){attempts=0;refresh();}
+  }
   function change(patch,delay=0){
     if(!editable()) return;
     const changes=Object.entries(patch).filter(([field,value])=>state[field]!==value);
@@ -262,32 +270,27 @@
     clearTimeout(debounce);
     debounce=setTimeout(()=>{debounce=null;flush();},delay);
   }
-  async function flush(){
-    if(closed || writing || !dirty() || debounce) return;
-    const patch=pending;
-    pending={};
-    writing=true;
-    try{
-      const snapshot=await call('set_train_background',patch);
-      if(!closed) commit(snapshot);
-    }catch(error){
-      if(!closed) fail(error);
-    }finally{
-      writing=false;
-      flush();
-    }
-  }
-  async function refresh(){
-    if(!connected || closed || reading || writing || dirty()) return;
+  // A queued edit wins over a read that began before the user moved a control.
+  const flush=()=>sync(true);
+  const refresh=()=>sync(false);
+  async function sync(write){
+    if(!connected || closed || busy || (write ? !dirty() || debounce : dirty())) return;
+    if(!write && dragging()) return schedule();
     clearTimeout(poll);
     const before=version;
-    reading=true;
+    const patch=pending;
+    if(write) pending={};
+    busy=true;
     try{
-      const snapshot=await call('get_train_background',{});
-      if(!closed && before===version) commit(snapshot);
+      const snapshot=await call(write?'set_train_background':'get_train_background',patch);
+      if(!closed && (write || (before===version && !dragging()))) commit(snapshot);
     }catch(error){
-      if(!closed && before===version) fail(error);
-    }finally{reading=false;}
+      if(!closed && (write || before===version)) fail(error);
+    }finally{
+      busy=false;
+      if(dirty()) flush();
+      else schedule();
+    }
   }
 
   for(const b of seasons) b.onclick=()=>change({season:b.dataset.season});
@@ -357,12 +360,19 @@
   }
   const observer=new ResizeObserver(resize);
   observer.observe(document.body);
+  // An embedded card can scroll out of the conversation without hiding its document.
+  const viewport=new IntersectionObserver(([entry])=>{
+    if(inView===entry.isIntersecting) return;
+    inView=entry.isIntersecting;
+    visibility();
+  });
+  viewport.observe(document.body);
   async function connect(){
     $('retry').hidden=true;
     status('正在连接聊天窗口…','waiting');
     try{
       const result=await rpc('ui/initialize',{
-        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.0'}
+        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.1'}
       });
       if(closed) return;
       connected=true;
@@ -392,6 +402,8 @@
       clearTimeout(debounce);
       clearTimeout(poll);
       observer.disconnect();
+      viewport.disconnect();
+      document.removeEventListener('visibilitychange',visibility);
       for(const request of requests.values()){
         clearTimeout(request.timeout);
         request.reject(new Error('面板已关闭'));
@@ -407,9 +419,7 @@
     status('正在读取背景状态…','waiting');
     refresh();
   };
-  document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden && !failed){attempts=0;refresh();}
-  });
+  document.addEventListener('visibilitychange',visibility);
   connect();
 })();
 

@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdirSync,mkdtempSync,readFileSync,rmdirSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmdirSync,unlinkSync,utimesSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 
@@ -93,7 +95,7 @@ try{
     ['train_home','global',['app']],['open_train','thread',['model','app']]
   ]){
     const tool=byName[name];
-    const uri='ui://four-seasons-train/'+type+'-v130.html';
+    const uri='ui://four-seasons-train/'+type+'-v131.html';
     assert.equal(tool.title,'四季列车');
     assert.equal(tool.icons[0].src,'data:image/png;base64,'+icon);
     assert.deepEqual(tool._meta.ui,{resourceUri:uri,visibility});
@@ -134,6 +136,33 @@ try{
   await call('resources/read',{uri:'file:///LICENSE'},-32002);
   await call('resources/read',{},-32602);
 
+  if(process.platform==='win32'){
+    // Read-only queries against an isolated fixture, never launch this stub.
+    const home=join(profile,'FourSeasonsTrain'),app=join(home,'app'),overlay=join(home,'overlay');
+    const exe=join(app,'FourSeasonsTrain.exe'),receipt=join(app,'overlay.json');
+    const settings=join(overlay,'settings.json'),status=join(overlay,'status.json');
+    mkdirSync(app,{recursive:true});
+    mkdirSync(overlay);
+    try{
+      writeFileSync(exe,'test');
+      writeFileSync(receipt,JSON.stringify({protocol:1,sha256:createHash('sha256').update('test').digest('hex')}));
+      writeFileSync(settings,JSON.stringify({enabled:true,revision:'test'}));
+      const sample=async (patch,stale=false)=>{
+        writeFileSync(status,JSON.stringify({pid:process.pid,ready:true,revision:'test',attached:true,
+          aligned:true,inputTransparent:true,aboveHost:true,drawn:true,...patch}));
+        if(stale) utimesSync(status,1,1);
+        return (await invoke(get.name,{})).structuredContent;
+      };
+      assert.equal((await sample({})).attached,true);
+      for(const result of [await sample({aboveHost:false}),await sample({drawn:false}),await sample({},true)]){
+        assert.equal(result.attached,false);
+        assert(!result.status.includes('正在运行'));
+      }
+    }finally{
+      for(const p of [settings,status,exe,receipt]){try{unlinkSync(p);}catch(e){if(e.code!=='ENOENT') throw e;}}
+      for(const p of [overlay,app,home]) rmdirSync(p);
+    }
+  }
   const mismatch=await call('tools/list',{_meta},-32022);
   assert(mismatch.data.supported.includes(protocolVersion));
   assert.equal(mismatch.data.requested,'2026-07-28');

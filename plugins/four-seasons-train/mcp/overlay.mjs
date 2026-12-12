@@ -52,18 +52,28 @@ function snapshot(){
   const available=installed(),prefs=json(file);
   const settings={...defaults};
   for(const key of Object.keys(settings)) if(valid(key,prefs[key])) settings[key]=prefs[key];
-  const runtime=json(join(storage,'status.json'));
+  const statusFile=join(storage,'status.json'),runtime=json(statusFile);
   const running=active(runtime);
   const current=running && prefs.revision===runtime.revision;
+  let fresh=false;
+  if(current && typeof runtime.aboveHost==='boolean'){
+    try{fresh=Date.now()-statSync(statusFile).mtimeMs<10000;}catch{/* shutting down */}
+  }
   if(current && valid('season',runtime.settings?.season)) settings.season=runtime.settings.season;
   const enabled=settings.enabled;
   const ready=Boolean(available && enabled && current && runtime.ready);
-  const attached=Boolean(ready && runtime.attached && runtime.aligned && runtime.inputTransparent);
+  const attached=Boolean(ready && fresh && runtime.attached && runtime.aligned &&
+    runtime.inputTransparent && runtime.aboveHost && runtime.drawn);
   let status;
   if(!available) status='需要先安装四季列车 Windows 1.3 或更高版本的绘图组件';
   else if(!enabled) status='聊天背景已关闭';
   else if(!ready) status=failure || '正在启动聊天背景';
+  else if(typeof runtime.aboveHost!=='boolean') status='请更新 Windows 绘图组件至 1.3.1 或更高版本';
+  else if(!fresh) status='绘图组件未响应，请重新开启背景';
+  else if(runtime.aboveHost && !runtime.drawn) status='正在等待场景绘制';
+  else if(!runtime.aboveHost && runtime.status==='正在恢复聊天窗口图层') status=runtime.status;
   else if(!attached) status='切回 ChatGPT 窗口后显示';
+  else if(runtime.reducedMotion) status='系统已开启减少动态效果，背景静止';
   else status=settings.paused?'背景已暂停':'聊天背景正在运行';
   return {view:{available,enabled,ready,attached,settings,status},running};
 }

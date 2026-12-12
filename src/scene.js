@@ -158,6 +158,7 @@
       Crossing.draw(glass,gate,canvas,trip.from,trip.to,paint);
     } else paint(trip ? climate(trip) : current);
     dirty=false;
+    budget?.onDraw?.();
   }
   function begin(automatic=false,from=current){
     const smooth=(automatic ? journey.loop : journey.manual)==='smooth';

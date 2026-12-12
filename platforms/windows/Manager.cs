@@ -38,7 +38,9 @@ namespace FourSeasonsTrain
         IntPtr target,dialog,previousFocus;
         int targetPid;
         readonly Stopwatch lifetime=Stopwatch.StartNew();
-        long nextProbe, lastSeen;
+        long nextProbe, lastSeen, lastDraw, nextStatus;
+        bool sceneReady, reducedMotion;
+        string drawnRevision;
         DateTime settingsTime;
         string revision;
 
@@ -163,18 +165,27 @@ namespace FourSeasonsTrain
                 switch(type as string){
                     case "ready":
                         if(isPanel) panelLoaded=true;
-                        Send(web,"settings",prefs,true);
+                        else sceneReady=true;
+                        Send(web,"settings",prefs,true,isPanel?null:revision);
                         if(isPanel){
                             Send(web,"status",status);
                             Send(web,"suspend",!panel.IsVisible);
                         }
                         break;
                     case "paint":
-                        if(!isPanel){
+                        if(!isPanel && (value as string)==revision){
+                            bool first=!layerLoaded,changed=drawnRevision!=revision;
+                            lastDraw=lifetime.ElapsedMilliseconds;
+                            drawnRevision=revision;
                             layerLoaded=true;
-                            Tick();
-                            if(!attached) Send(web,"suspend",true);
+                            if(first){
+                                Tick();
+                                if(!attached) Send(web,"suspend",true);
+                            }else if(Program.Overlay && changed) WriteStatus();
                         }
+                        break;
+                    case "reducedMotion" when !isPanel:
+                        reducedMotion=value is bool reduced && reduced;
                         break;
                     case "season" when !isPanel:
                         if(value is string name && Array.IndexOf(SceneOptions.Seasons,name)>=0){
@@ -198,8 +209,8 @@ namespace FourSeasonsTrain
             web.Navigate(address);
         }
 
-        static void Send(CoreWebView2 web,string type,object value,bool instant=false){
-            web.PostWebMessageAsJson(SceneOptions.Json.Serialize(new {type,value,instant}));
+        static void Send(CoreWebView2 web,string type,object value,bool instant=false,string revision=null){
+            web.PostWebMessageAsJson(SceneOptions.Json.Serialize(new {type,value,instant,revision}));
         }
         void Dispatch(string action){
             switch(action){
@@ -246,7 +257,7 @@ namespace FourSeasonsTrain
                 revision=data.TryGetValue("revision",out var rev)?rev as string:null;
                 prefs=requested;
                 settingsTime=info.LastWriteTimeUtc;
-                if(layerLoaded) Send(layer.View.CoreWebView2,"settings",prefs);
+                if(sceneReady) Send(layer.View.CoreWebView2,"settings",prefs,false,revision);
                 WriteStatus();
                 return true;
             }catch(IOException){return settingsTime!=default;}
@@ -296,7 +307,8 @@ namespace FourSeasonsTrain
             bool matches=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
             bool show=layerLoaded && prefs.enabled && matches && Native.Bounds(target,out rect);
             if(show && !focused) show=Program.Overlay && Native.Uncovered(target,layer.Hwnd,rect);
-            if(show) show=layer.Follow(target,rect);
+            bool waitingForOrder=show && !layer.Follow(target,rect);
+            show=show && !waitingForOrder;
             if(show) layer.Paint(prefs);
             else if(layerLoaded && layer.IsVisible) layer.Hide();
             if(attached!=show){
@@ -304,14 +316,18 @@ namespace FourSeasonsTrain
                 if(layerLoaded) Send(layer.View.CoreWebView2,"suspend",!show);
             }
             string next=!prefs.enabled?"主题已关闭 · 已恢复原貌":!layerLoaded?"正在准备画面":
-                attached?(prefs.paused?"已贴合 Codex · 已暂停":"已贴合 Codex · 正在行驶"):"切回 Codex 后自动显示";
+                waitingForOrder?"正在恢复聊天窗口图层":
+                attached && !Drawn()?"正在等待场景绘制":
+                attached?(prefs.paused || reducedMotion?"已贴合 Codex · 已暂停":"已贴合 Codex · 正在行驶"):"切回 Codex 后自动显示";
             if(status!=next){
                 status=next;
                 if(panelLoaded) Send(controls.CoreWebView2,"status",next);
                 WriteStatus();
-            }
+            }else if(Program.Overlay && lifetime.ElapsedMilliseconds>=nextStatus) WriteStatus();
         }
 
+        bool Drawn() => layerLoaded && drawnRevision==revision &&
+            (prefs.paused || reducedMotion || lifetime.ElapsedMilliseconds-lastDraw<6000);
         void WriteStatus(){
             if(!alive) return;
             var layerRect=default(Native.Rect);
@@ -323,13 +339,17 @@ namespace FourSeasonsTrain
                 pass=Native.GetAncestor(Native.WindowFromPoint(p),2)==target;
             }
             bool detected=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
-            var result=new {pid=Process.GetCurrentProcess().Id,revision,ready=layerLoaded,detected,attached,aligned,inputTransparent=Native.PassesInput(layer.Hwnd),
+            bool aboveHost=aligned && Native.InFront(layer.Hwnd,target,layerRect);
+            bool drawn=Drawn();
+            var result=new {pid=Process.GetCurrentProcess().Id,revision,ready=layerLoaded,detected,
+                attached=attached && aboveHost && drawn,aligned,aboveHost,drawn,reducedMotion,inputTransparent=Native.PassesInput(layer.Hwnd),
                 centerHitsCodex=pass,settings=prefs,status};
             try{
                 var path=Path.Combine(Program.Store,"status.json");
                 File.WriteAllText(path+".new",SceneOptions.Json.Serialize(result));
                 if(File.Exists(path)) File.Replace(path+".new",path,null);
                 else File.Move(path+".new",path);
+                nextStatus=lifetime.ElapsedMilliseconds+3000;
             }catch(IOException){} // A concurrent status reader must not stop the scene.
         }
         public void Dispose(){

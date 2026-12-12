@@ -1,6 +1,6 @@
 {
   "name": "four-seasons-train",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Control the Four Seasons Train window overlay on Windows from ChatGPT and Codex, or preview its desktop and CLI palettes.",
   "author": {"name":"fourzkw"},
   "homepage": "https://github.com/fourzkw/four-seasons-train",
