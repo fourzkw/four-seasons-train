@@ -18,6 +18,7 @@ platforms/
   wallpaper/             网页壁纸属性和宿主事件
   dsh/                   模块入口、生命周期、控制面板和样式
   codex/                 主题色板及离线选色器源码
+  windows/               WPF 托盘管理器、WebView2 图层、控制面板和自测
 plugins/four-seasons-train/  可直接安装的 Codex 插件和技能
 .agents/plugins/         Codex 插件市场清单
 scripts/                 内联打包、主题生成、检查与分发归档
@@ -45,9 +46,22 @@ python qa/platforms.py
 
 浏览器回归测试需要本机 Google Chrome。第一组覆盖可移植版、模拟 Toy 容器、触控、音乐、四季循环、破壁和 WebGL 丢失回退。第二组覆盖离线滑动换季、Wallpaper Engine 属性回调与暂停、Codex 预览和 DSH 挂载及清理。浏览器模拟不能替代各宿主的终端验收。
 
+## Windows 沉浸主题
+
+运行 `.\scripts\build-windows.ps1`。构建使用 Node.js、.NET SDK、.NET Framework 4.8 目标包和锁定版本的 WebView2 SDK。前端从共享场景生成两个本地页面，作为资源内嵌在程序中。独立的透明窗口只调整自身位置和样式，按宿主客户区尺寸对齐。只允许载入内嵌页面。面板与图层分别接收参数和暂停通知，单实例通过当前 Windows 会话中的命名事件接收命令。
+
+在 Windows 图形桌面可执行下列检查，临时窗口的演示图只包含测试内容。测试会检查图层定位、鼠标穿透、最小化、暂停、控制面板和换季，结果在指定工作目录的 `test-results` 中。未打开 Codex 也可运行。
+
+```powershell
+$dir = New-Item -ItemType Directory -Path qa/review/native -Force
+$test = Start-Process -FilePath (Resolve-Path out/windows/FourSeasonsTrain.exe).Path -WorkingDirectory $dir.FullName -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+if ($test.ExitCode) { throw 'Windows self-test failed' }
+Get-Content qa/review/native/test-results/checks.txt
+```
+
 ## 发布
 
-1. 同步根目录、DSH 和 Codex 插件的版本号，运行 `python scripts/package.py`。
+1. 同步根目录、Codex 插件与 Windows 管理器版本号。DSH 包采用其自身的版本。运行 `python scripts/package.py` 可生成跨平台文件，在 Windows 上运行 `python scripts/package.py --windows` 可生成含 Windows 管理器的完整发布包。
 2. 复测 `release/` 下的压缩包并核对 `SHA256SUMS.txt`。仅发布清单内产物，避免将个人配置、调试日志或渲染视频打入包中。
 3. GitHub Release 与各平台审核分别进行。B 站更新使用 `dist/` 的单独预览流程，抖音使用 `out/douyin/`，壁纸导入时保持 `project.json` 和页面相邻。
 

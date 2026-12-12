@@ -1,5 +1,11 @@
 # 四季列车 · Codex 主题
 
+## 在 Codex 窗口中显示动态列车
+
+Windows x64 用户可[下载管理器](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)。完整解压并启动 `FourSeasonsTrain.exe` 即可体验。图层允许鼠标穿透，切走时自动隐藏。用托盘图标切换季节、调整云层或退出。无需导入桌面配色。
+
+若要从对话直接控制，请按[安装说明](WINDOWS.md)执行压缩包内的 `install.ps1`，再安装下方的 Codex 插件。在新会话说「把四季列车切换到冬夜」或「打开四季列车控制面板」。插件与管理器分别发布，单独安装插件可以使用下方配色功能。
+
 ## 先看配色
 
 解压整个 `codex-themes.zip`，用浏览器打开 [主题预览](../plugins/four-seasons-train/skills/train-themes/assets/index.html)。选择春樱、夏林、秋日或冬夜，点击「复制桌面主题」。浏览器不允许直接写入剪贴板时，页面会选中主题代码，可手动复制。列车动画运行在这个本地预览页里。

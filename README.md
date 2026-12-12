@@ -16,7 +16,8 @@
 | 抖音互动空间 | [douyin-space.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/douyin-space.zip) | 解压后可离线打开 `index.html`，附 300 × 300 图标。在天空左右滑动换季。 |
 | Wallpaper Engine | [wallpaper-engine.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/wallpaper-engine.zip) | 将完整项目解压到 `wallpaper_engine/projects/myprojects/four-seasons-train/`，保留 `project.json` 在该目录第一层，在壁纸编辑器中打开项目。 |
 | DeepSeek Harness | [DSH 插件包](https://github.com/fourzkw/four-seasons-train/releases/latest/download/dsh-plugin-four-seasons-train-1.0.0.tgz) | 用 `dsh plugin` 安装，点右侧列车按钮切换季节、透明度和速度。[安装与卸载](platforms/dsh/README.md) |
-| Codex | [codex-themes.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/codex-themes.zip) | 可从仓库安装插件，或解压查看动态预览，复制桌面主题、下载终端高亮。[操作指南](docs/CODEX.md) |
+| Codex 沉浸主题 · Windows x64 | [four-seasons-windows.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip) | 完整解压并打开 `FourSeasonsTrain.exe`，直接在 Codex 窗口上显示列车和云海。[安装与退出](docs/WINDOWS.md) |
+| Codex 插件及配色 | [codex-themes.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/codex-themes.zip) | 控制已安装的 Windows 管理器，提供桌面配色和终端高亮。[操作指南](docs/CODEX.md) |
 
 发布包和校验值统一放在 [GitHub Releases](https://github.com/fourzkw/four-seasons-train/releases/latest)。上表中的创作者包可用于本地开发与导入。B 站有现成作品链接，其他平台的包没有提交到各自的商店或审核流程。
 
@@ -42,14 +43,24 @@ dsh plugin --profile desktop add ./dsh-plugin-four-seasons-train-1.0.0.tgz
 
 ![在独立 DeepSeek Harness 测试环境中的主题面板](docs/previews/dsh.jpg)
 
-### Codex
+### Codex 沉浸主题
+
+[下载 Windows 管理器](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压后打开 `FourSeasonsTrain.exe`。左键点击托盘图标调整画面浓度、云层、车速和循环方式，右键可以直接换季或还原并退出。使用已有的 Codex 配色就能看到列车。
+
+管理器把动画叠在 Codex 窗口上，点击和滚动都能穿过图层。为方便阅读，默认淡化文字和输入区域，图层仍会轻微影响文字对比度。切换到其他应用会暂停并隐藏。[安装、原理和卸载](docs/WINDOWS.md)
+
+<img src="docs/previews/windows-panel.png" alt="管理器的冬夜控制面板" width="31%"> <img src="docs/previews/windows-sample.png" alt="用模拟文字窗口展示秋日的图层效果" width="66%">
+
+左图为管理器，右图为模拟文字窗口的透明叠加测试。
+
+### Codex 插件与配色
 
 ```sh
 codex plugin marketplace add fourzkw/four-seasons-train
 codex plugin add four-seasons-train@fourzkw
 ```
 
-在新会话中试试「用四季列车插件给我冬夜配色」。插件附春樱、夏林、秋日、冬夜四套主题。动态列车在离线选色页中运行，桌面端通过「设置 → 外观」导入配色，CLI 用 `/theme` 选择高亮。
+安装 Windows 管理器后，可在新会话中试试「把四季列车切换到夏林」。插件还附春樱、夏林、秋日、冬夜四套配色和离线选色页。桌面端通过「设置 → 外观」导入配色，CLI 用 `/theme` 选择高亮。
 
 ![四季列车主题选择器](docs/previews/codex.jpg)
 
@@ -72,7 +83,9 @@ node scripts/check.mjs
 | `node build.mjs --wallpaper` | `out/wallpaper/`，网页壁纸项目 |
 | `node build.mjs --dsh` | `out/dsh/`，DSH 插件目录 |
 | `node build.mjs --codex` | `plugins/four-seasons-train/`，可直接从 GitHub 安装 |
-| `python scripts/package.py` | `release/`，生成全部可分发文件和 SHA-256 校验表，需 Python 3.10+ |
+| `node build.mjs --windows` | `out/manager-web/`，Windows 场景、控制面板和图标 |
+| `.\scripts\build-windows.ps1` | `out/windows/`，构建管理器，需 Windows、.NET SDK 和 .NET Framework 4.8 目标包 |
+| `python scripts/package.py` | `release/`，生成跨平台发布包及 SHA-256，需 Python 3.10+。Windows 上加 `--windows` 会同时编译并打包管理器，需 PowerShell 7 |
 
 代码边界、测试方法、版本更新流程见 [项目结构](docs/ARCHITECTURE.md)。另有 [4K 演示录制说明](qa/录制说明.md)。
 

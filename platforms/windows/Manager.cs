@@ -1,0 +1,299 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using Forms=System.Windows.Forms;
+
+namespace FourSeasonsTrain
+{
+    internal sealed partial class Manager : IDisposable
+    {
+        readonly string file=Path.Combine(Program.Store,"settings.json");
+        readonly Dictionary<string,EventWaitHandle> events=new Dictionary<string,EventWaitHandle>();
+        readonly DispatcherTimer clock=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(80)};
+        readonly DispatcherTimer save=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(320)};
+        readonly Layer layer=new Layer();
+        readonly Window panel=new Window{
+            Title="四季列车 · Codex", Width=416, Height=Math.Min(672,SystemParameters.WorkArea.Height-32),
+            MinWidth=373, MinHeight=418, MaxWidth=540, MaxHeight=870,
+            WindowStartupLocation=WindowStartupLocation.CenterScreen, Background=System.Windows.Media.Brushes.FloralWhite
+        };
+        readonly WebView2 controls=new WebView2{AllowExternalDrop=false};
+        readonly Forms.NotifyIcon tray=new Forms.NotifyIcon();
+        readonly Forms.ContextMenuStrip menu=new Forms.ContextMenuStrip();
+        readonly Forms.ToolStripMenuItem toggle=new Forms.ToolStripMenuItem();
+        readonly Forms.ToolStripMenuItem pause=new Forms.ToolStripMenuItem();
+        CoreWebView2Environment browser;
+        SceneOptions prefs;
+        bool alive=true,panelStarted,panelLoaded,layerLoaded,attached,dirty;
+        string status="";
+        IntPtr target,dialog,previousFocus;
+        int targetPid;
+
+        internal async Task Start(string action){
+            prefs=Program.Testing ? new SceneOptions() : SceneOptions.Read(file);
+            if(!Program.Testing){
+                foreach(var key in Program.Commands) events.Add(key,Program.Command(key));
+                ConfigureTray();
+            }
+            panel.Content=controls;
+            panel.Closing+=(s,e)=>{if(alive){e.Cancel=true;panel.Hide();}};
+            panel.StateChanged+=(s,e)=>{if(panel.WindowState==WindowState.Minimized) panel.Hide();};
+            panel.IsVisibleChanged+=(s,e)=>{
+                if(!alive) return;
+                if(panelLoaded) Send(controls.CoreWebView2,"suspend",!panel.IsVisible);
+                if(panel.IsVisible && browser!=null) LoadPanel();
+            };
+            save.Tick+=(s,e)=>Flush();
+            clock.Tick+=(s,e)=>Tick();
+            clock.Start();
+            if(!Program.Testing) Dispatch(action);
+            browser=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Store,"WebView2"));
+            if(!alive) return;
+            if(panel.IsVisible) LoadPanel();
+            // Initialize the scene hidden from view and keyboard focus.
+            layer.Show();
+            await layer.View.EnsureCoreWebView2Async(browser);
+            if(!alive) return;
+            Connect(layer.View.CoreWebView2,false);
+            if(Program.Testing) await Test();
+        }
+
+        void ConfigureTray(){
+            tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
+            tray.Text="四季列车 · Codex";
+            tray.MouseClick+=(s,e)=>{if(e.Button==Forms.MouseButtons.Left) OpenPanel();};
+            menu.Items.Add("打开场景参数",null,(s,e)=>OpenPanel());
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            var labels=new[]{"春樱","夏林","秋日","冬夜"};
+            for(int i=0;i<labels.Length;i++){
+                string season=SceneOptions.Seasons[i];
+                menu.Items.Add(labels[i],null,(s,e)=>Dispatch(season));
+            }
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            toggle.Click+=(s,e)=>Dispatch(prefs.enabled?"disable":"enable");
+            pause.Click+=(s,e)=>Dispatch(prefs.paused?"resume":"pause");
+            menu.Items.Add(pause);
+            menu.Items.Add(toggle);
+            menu.Items.Add("还原并退出",null,(s,e)=>Dispatch("quit"));
+            tray.ContextMenuStrip=menu;
+            tray.Visible=true;
+            UpdateTray();
+        }
+        void UpdateTray(){
+            toggle.Text=prefs.enabled?"关闭主题":"开启主题";
+            pause.Text=prefs.paused?"继续行驶":"暂停行驶";
+        }
+        void OpenPanel(){
+            if(!panel.IsVisible){
+                panel.WindowState=WindowState.Normal;
+                panel.Show();
+                dialog=new WindowInteropHelper(panel).Handle;
+            }
+            panel.Activate();
+        }
+        async void LoadPanel(){
+            if(panelStarted) return;
+            panelStarted=true;
+            try{
+                await controls.EnsureCoreWebView2Async(browser);
+                if(alive) Connect(controls.CoreWebView2,true);
+            }catch(Exception e){if(alive) Program.Fail(e);}
+        }
+        static string Resource(string name){
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            using(var reader=new StreamReader(stream)) return reader.ReadToEnd();
+        }
+        void Connect(CoreWebView2 web,bool isPanel){
+            string name=isPanel?"panel.html":"scene.html";
+            string address="https://four-seasons.invalid/"+name;
+            var options=web.Settings;
+            options.AreDevToolsEnabled=false;
+            options.AreHostObjectsAllowed=false;
+            options.AreDefaultContextMenusEnabled=false;
+            options.IsZoomControlEnabled=false;
+            options.AreBrowserAcceleratorKeysEnabled=false;
+            options.IsStatusBarEnabled=false;
+            web.IsMuted=true;
+            web.NavigationStarting+=(s,e)=>{if(e.Uri!=address) e.Cancel=true;};
+            web.NavigationCompleted+=(s,e)=>{
+                if(alive && !e.IsSuccess) Program.Fail(new InvalidOperationException("内置页面无法加载 · "+e.WebErrorStatus));
+            };
+            web.NewWindowRequested+=(s,e)=>e.Handled=true;
+            web.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
+            web.DownloadStarting+=(s,e)=>e.Cancel=true;
+            web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+            web.WebResourceRequested+=(s,e)=>{
+                if(e.Request.Uri==address && e.ResourceContext==CoreWebView2WebResourceContext.Document){
+                    var bytes=System.Text.Encoding.UTF8.GetBytes(Resource(name));
+                    const string headers="Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"+
+                        "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
+                    e.Response=browser.CreateWebResourceResponse(new MemoryStream(bytes),200,"OK",headers);
+                }else e.Response=browser.CreateWebResourceResponse(null,403,"Offline","");
+            };
+            web.ProcessFailed+=(s,e)=>{
+                if(alive && (e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited ||
+                    e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited))
+                    Program.Fail(new InvalidOperationException("本地场景进程已退出。"));
+            };
+            web.WebMessageReceived+=(s,e)=>{
+                if(!alive || e.Source!=address || e.WebMessageAsJson.Length>4096) return;
+                var data=SceneOptions.Json.Deserialize<Dictionary<string,object>>(e.WebMessageAsJson);
+                if(!data.TryGetValue("type",out var type) || !data.TryGetValue("value",out var value)) return;
+                switch(type as string){
+                    case "ready":
+                        if(isPanel) panelLoaded=true;
+                        Send(web,"settings",prefs,true);
+                        if(isPanel){
+                            Send(web,"status",status);
+                            Send(web,"suspend",!panel.IsVisible);
+                        }
+                        break;
+                    case "paint":
+                        if(!isPanel){
+                            layerLoaded=true;
+                            Tick();
+                            if(!attached) Send(web,"suspend",true);
+                        }
+                        break;
+                    case "season" when !isPanel:
+                        if(value is string name && Array.IndexOf(SceneOptions.Seasons,name)>=0){
+                            prefs.season=name;
+                            if(panelLoaded) Send(controls.CoreWebView2,"settings",prefs);
+                        }
+                        break;
+                    case "change" when isPanel:
+                        prefs=SceneOptions.Parse(SceneOptions.Json.Serialize(value));
+                        Apply();
+                        break;
+                    case "reset" when isPanel:
+                        prefs=new SceneOptions();
+                        Apply(true);
+                        break;
+                    case "hide" when isPanel: panel.Hide(); break;
+                    case "exit" when isPanel: Dispatch("quit"); break;
+                }
+            };
+            web.Navigate(address);
+        }
+
+        static void Send(CoreWebView2 web,string type,object value,bool instant=false){
+            web.PostWebMessageAsJson(SceneOptions.Json.Serialize(new {type,value,instant}));
+        }
+        void Dispatch(string action){
+            switch(action){
+                case "quit": Dispose(); Application.Current.Shutdown(); return;
+                case "status": WriteStatus();return;
+                case "show": OpenPanel(); return;
+                case "enable": prefs.enabled=true;break;
+                case "disable":prefs.enabled=false;break;
+                case "pause":prefs.paused=true;break;
+                case "resume":prefs.paused=false;break;
+                default:
+                    if(Array.IndexOf(SceneOptions.Seasons,action)<0) return;
+                    prefs.season=action;
+                    prefs.enabled=true;
+                    break;
+            }
+            Apply();
+        }
+        void Apply(bool instant=false){
+            UpdateTray();
+            if(layerLoaded) Send(layer.View.CoreWebView2,"settings",prefs,instant);
+            if(panelLoaded) Send(controls.CoreWebView2,"settings",prefs,instant);
+            dirty=true;save.Stop();save.Start();
+            Follow();
+        }
+        void Flush(){
+            save.Stop();
+            if(!dirty || Program.Testing) return;
+            prefs.Write(file);
+            dirty=false;
+            WriteStatus();
+        }
+        void Tick(){
+            if(!alive) return;
+            foreach(var pair in events){
+                if(!pair.Value.WaitOne(0)) continue;
+                Dispatch(pair.Key);
+                if(!alive) return;
+            }
+            Follow();
+        }
+
+        void Track(IntPtr focus){
+            if(Program.Testing){target=sampleHandle;targetPid=Native.ProcessId(target);return;}
+            if(focus==previousFocus) return;
+            previousFocus=focus;
+            if(Native.IsCodex(focus)){
+                target=focus;
+                targetPid=Native.ProcessId(focus);
+            }else if(target==IntPtr.Zero || targetPid!=Native.ProcessId(target)){
+                target=Native.FindCodex();
+                targetPid=Native.ProcessId(target);
+            }
+        }
+        void Follow(){
+            IntPtr focus=Native.GetForegroundWindow();
+            Track(focus);
+            bool focused=Program.Testing || (focus!=IntPtr.Zero && (focus==target || focus==dialog));
+            Native.Rect rect=default;
+            bool matches=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
+            bool show=layerLoaded && prefs.enabled && focused && matches && Native.Bounds(target,out rect);
+            if(show) show=layer.Follow(target,rect);
+            if(show) layer.Paint(prefs);
+            else if(layerLoaded && layer.IsVisible) layer.Hide();
+            if(attached!=show){
+                attached=show;
+                if(layerLoaded) Send(layer.View.CoreWebView2,"suspend",!show);
+            }
+            string next=!prefs.enabled?"主题已关闭 · 已恢复原貌":!layerLoaded?"正在准备画面":
+                attached?(prefs.paused?"已贴合 Codex · 已暂停":"已贴合 Codex · 正在行驶"):"切回 Codex 后自动显示";
+            if(status!=next){
+                status=next;
+                if(panelLoaded) Send(controls.CoreWebView2,"status",next);
+                WriteStatus();
+            }
+        }
+
+        void WriteStatus(){
+            if(!alive) return;
+            var layerRect=default(Native.Rect);
+            bool aligned=attached && Native.GetWindowRect(layer.Hwnd,out layerRect) &&
+                Native.Bounds(target,out var rect) && layerRect.Equals(rect);
+            bool pass=false;
+            if(aligned){
+                var p=new Native.Point{X=layerRect.Left+layerRect.Width/2,Y=layerRect.Top+layerRect.Height/2};
+                pass=Native.GetAncestor(Native.WindowFromPoint(p),2)==target;
+            }
+            bool detected=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
+            var result=new {ready=layerLoaded,detected,attached,aligned,inputTransparent=Native.PassesInput(layer.Hwnd),
+                centerHitsCodex=pass,settings=prefs,status};
+            try{
+                File.WriteAllText(Path.Combine(Program.Store,"status.json"),SceneOptions.Json.Serialize(result));
+            }catch(IOException){} // A concurrent status reader must not stop the scene.
+        }
+        public void Dispose(){
+            if(!alive) return;
+            alive=false;
+            clock.Stop();
+            layer.Hide();
+            tray.Visible=false; tray.Dispose(); menu.Dispose();
+            foreach(var ev in events.Values) ev.Dispose();
+            controls.Dispose();
+            layer.View.Dispose();
+            panel.Close();layer.Close();
+            Flush();
+            var path=Path.Combine(Program.Store,"status.json");
+            if(File.Exists(path)) File.Delete(path);
+        }
+    }
+}

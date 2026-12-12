@@ -1,6 +1,6 @@
 {
   "name": "four-seasons-train",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "四季列车 · A procedural train journey through four seasons",
   "author": "fourzkw",
@@ -14,6 +14,7 @@
     "build:wallpaper": "node build.mjs --wallpaper",
     "build:dsh": "node build.mjs --dsh",
     "build:codex": "node build.mjs --codex",
+    "build:windows": "pwsh -NoProfile -File scripts/build-windows.ps1",
     "test": "node scripts/check.mjs"
   }
 }

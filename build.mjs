@@ -2,7 +2,7 @@
 import {background,copy,interactive,json,read,write} from './scripts/bundle.mjs';
 import wallpaper from './platforms/wallpaper/project.mjs';
 
-const targets=['portable','toy','douyin','wallpaper','dsh','codex'];
+const targets=['portable','toy','douyin','wallpaper','dsh','codex','windows'];
 const args=process.argv.slice(2);
 const requested=args.length ? args.map(x=>x.replace(/^--/,'')) : ['portable'];
 if(requested.some(x=>![...targets,'all'].includes(x))) throw Error('Choose --all or --'+targets.join(' --'));
@@ -32,5 +32,6 @@ for(const target of requested.includes('all') ? targets : requested){
     copy('LICENSE','out/dsh/LICENSE');
   }
   if(target==='codex') await import('./scripts/codex.mjs');
+  if(target==='windows') await import('./scripts/windows.mjs');
   console.log('Built '+target);
 }

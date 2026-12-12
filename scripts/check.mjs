@@ -13,12 +13,19 @@ const mobile=read('out/douyin/index.html');
 const wallpaper=read('out/wallpaper/index.html');
 const picker=read(themeAssets+'/index.html');
 const desktop=read('四季列车.html');
-for(const [name,page] of Object.entries({toy,mobile,wallpaper,picker,desktop})){
+const scene=read('out/manager-web/scene.html');
+const panel=read('out/manager-web/panel.html');
+for(const [name,page] of Object.entries({toy,mobile,wallpaper,picker,desktop,scene,panel})){
   assert(!/<script\s+src=|<link rel="stylesheet"/.test(page),name);
   const blocks=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert(blocks.length,name);
   for(const block of blocks) new Script(block[1],{filename:name});
 }
+for(const page of [scene,panel]){
+  assert(page.includes('window.trainManager=') && page.includes('window.trainBackdrop='));
+  assert(!/https?:\/\/|data:audio\//.test(page));
+}
+assert(panel.includes('window.trainPanel=') && !scene.includes('window.trainPanel='));
 assert(size('dist/index.html')<1024**2 && toy.includes('setContainerMode'));
 const songNames=[...toy.matchAll(/'\.\/music\/([\w-]+\.mp3)'/g)].map(m=>m[1]);
 assert.equal(songNames.length,6);
@@ -55,4 +62,4 @@ for(const season of ['spring','summer','autumn','winter']){
   for(const c of [theme.ink,theme.surface,theme.accent,...Object.values(theme.semanticColors)]) assert(/^#[a-f0-9]{6}$/i.test(c));
   assert(read(themeAssets+'/cli/train-'+season+'.tmTheme').includes(theme.surface));
 }
-console.log('PASS: portable, Toy, Douyin, Wallpaper Engine, DSH, Codex');
+console.log('PASS: portable, Toy, Douyin, Wallpaper Engine, DSH, Codex, Windows scenes');

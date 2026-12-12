@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>四季列车 · Codex</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{--ink:#3e2d30;--soft:#806f70;--paper:#faf6f0;--line:#4f2e2b20;--accent:#9a4628;--pale:#ffe8cc}
+    body{margin:0;overflow:hidden;height:100vh;background:var(--paper);color:var(--ink);display:grid;grid-template-rows:auto 1fr auto;
+      font:14px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;user-select:none}
+    button,input,select{font:inherit;color:inherit;cursor:pointer;accent-color:var(--accent)}
+    button,select{border:1px solid var(--line);padding:0;background:white;border-radius:9px}
+    button:hover,select:hover{border-color:var(--accent)}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline-offset:2px;outline:2px solid var(--accent)}
+    button:active{transform:scale(.98)}
+    button,select,body{transition:background .2s,color .2s}
+    [hidden],#cab{display:none!important}
+    #landscape{position:relative;height:clamp(118px,22.7vh,183px);overflow:hidden;background:#55424c}
+    canvas,#landscape:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    #landscape:after{content:'';background:linear-gradient(145deg,#29183380,transparent 56%),linear-gradient(0deg,#2413288a,transparent 24%)}
+    header{position:absolute;z-index:1;left:20px;right:18px;top:16px;display:flex;align-items:flex-start;justify-content:space-between;color:#fffaf1}
+    h1{font:normal 30px/1.2 'STSong',SimSun,serif;letter-spacing:.08em;margin:0;text-shadow:0 1px 5px #3122346b}
+    header small{font:600 9px/2 "Segoe UI",sans-serif;letter-spacing:.15em}
+    #enabled{display:flex;gap:8px;align-items:center;padding:7px 10px;background:#25152599;border-color:#fff5;border-radius:19px;font-size:12px;backdrop-filter:blur(12px)}
+    #enabled i{width:25px;height:15px;display:block;border-radius:10px;background:#fff4;padding:2px}
+    #enabled i:before{content:"";display:block;background:#fff;width:11px;height:11px;border-radius:9px;transition:transform .18s}
+    #enabled[aria-checked=true] i{background:var(--pale)}
+    #enabled[aria-checked=true] i:before{transform:translateX(10px);background:var(--accent)}
+    #state{position:absolute;left:20px;bottom:8px;color:white;font-size:11px;z-index:1;text-shadow:0 1px 2px #271821}
+    #state:before{content:"";display:inline-block;width:6px;height:6px;border-radius:9px;background:#ffdfab;margin-right:7px;vertical-align:2px}
+    #state[data-active=yes]:before{background:#c3ffa4}
+    #settings{overflow:auto;scrollbar-width:thin;padding:17px 19px 13px}
+    nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+    nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;height:67px;color:var(--tone);background:#fffdf9}
+    nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+    nav button[aria-pressed=true]{background:var(--pale);border-color:var(--accent);font-weight:600;box-shadow:0 2px 8px #0e14210a}
+    .row,.pair label,.range,summary,footer{display:flex;align-items:center;justify-content:space-between}
+    .row{min-height:37px;gap:8px}
+    .group{display:flex;gap:3px;padding:3px;border-radius:9px;border:1px solid var(--line);background:#4e352409}
+    .group button{border:none;padding:4px 11px;font-size:13px;background:none}
+    .group button[aria-pressed=true]{color:white;background:var(--accent);border-radius:6px}
+    .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:8px 0 12px}
+    .pair label{gap:4px;font-size:13px}
+    select{padding:4px 6px;font-size:13px;min-width:70px}
+    section{border-top:1px solid var(--line);padding:9px 0 4px}
+    .range{height:35px;display:grid;grid-template-columns:74px 1fr 48px;gap:8px}
+    input[type=range]{width:100%;margin:0;appearance:none;background:transparent}
+    input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,var(--accent) var(--filled),#4b263421 var(--filled));border-radius:6px}
+    input[type=range]::-webkit-slider-thumb{appearance:none;background:#fff;width:15px;height:15px;border-radius:50%;border:2px solid var(--accent);margin-top:-5px;box-shadow:0 2px 3px #0001}
+    output{font:13px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--accent);text-align:right}
+    input[type=checkbox]{height:16px;width:16px;margin:0;vertical-align:middle}
+    summary{color:var(--soft);cursor:pointer;font-size:13px;min-height:32px}
+    summary::after{content:"＋";font-size:18px}
+    details[open] summary::after{content:"－"}
+    .note{font-size:12px;color:var(--soft);margin:6px 0}
+    #reset,#exit{border:0;font-size:12px;color:var(--soft);background:none;padding:6px 0}
+    #reset:hover,#exit:hover{color:var(--accent)}
+    footer{padding:12px 19px 15px;gap:9px;box-shadow:0 -4px 15px #29152505;border-top:1px solid var(--line)}
+    footer button:not(#exit){padding:9px 12px;font-size:13px}
+    #hide{background:var(--accent);color:white;min-width:106px}
+    #exit{margin-right:auto}
+    @media(max-height:620px){#landscape{height:110px}nav button{height:51px}#settings{padding-top:12px}nav{margin-bottom:9px}}
+    @media(prefers-reduced-motion:reduce){*{transition:none}}
+  </style>
+</head>
+<body>
+  <main id="landscape" aria-label="动态预览">
+    <canvas id="scene"></canvas><canvas id="crossing" hidden></canvas><span id="cab"></span>
+    <header>
+      <div><h1>四季列车</h1><small>FOUR SEASONS TRAIN</small></div>
+      <button id="enabled" role="switch" aria-checked="true"><span>主题已开</span><i></i></button>
+    </header>
+    <div id="state" role="status">正在准备画面</div>
+  </main>
+  <div id="settings">
+    <nav aria-label="选择季节">
+      <button style="--tone:#9e4666" data-season="spring"><svg viewBox="0 0 24 24"><path d="M12 9C1 4 2 17 9 13C1 22 15 25 12 15C16 26 25 14 15 13C26 13 21 2 14 9C20 0 6 0 12 9Z"/><circle cx="12" cy="12" r="2"/></svg>春樱</button>
+      <button style="--tone:#27735b" data-season="summer"><svg viewBox="0 0 24 24"><path d="M5 18C-2 6 14 6 20 3C22 17 14 23 5 18ZM3 21 15 10"/></svg>夏林</button>
+      <button style="--tone:#9a4628" data-season="autumn"><svg viewBox="0 0 24 24"><path d="m12 22 0-6M12 18l-7 1 1-3-4-5 4 0 0-4 4 3 2-8 2 8 4-3 0 4 4 0-4 5 1 3-7-1Z"/></svg>秋日</button>
+      <button style="--tone:#365b91" data-season="winter"><svg viewBox="0 0 24 24"><path d="M12 2v20m-3-17 3 3 3-3M9 19l3-3 3 3M3 7l18 10M3 17 21 7M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4m10-12-1 4 4 1"/></svg>冬夜</button>
+    </nav>
+    <div class="row"><span>四季循环</span><div class="group" id="loop"><button value="off">固定</button><button value="smooth">无感</button><button value="gate">破壁</button></div></div>
+    <div class="pair">
+      <label>手动换季<select id="manual"><option value="smooth">无感</option><option value="gate">破壁</option></select></label>
+      <label>每季停留<select id="stay"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="300">5 分钟</option></select></label>
+    </div>
+    <section id="mainRanges"></section>
+    <label class="row" for="protect">淡化文字区与输入区<input id="protect" type="checkbox" checked></label>
+    <details><summary>更多场景参数</summary>
+      <div id="extraRanges"></div>
+      <div class="row"><label for="fps">帧率上限</label><select id="fps"><option value="12">12 FPS</option><option value="18">18 FPS</option><option value="24">24 FPS</option><option value="30">30 FPS</option></select></div>
+      <p class="note">切到其他应用时，画面自动隐藏并暂停。场景全程静音。</p>
+      <button id="reset">恢复默认参数</button>
+    </details>
+  </div>
+  <footer><button id="exit">还原并退出</button><button id="pause">暂停行驶</button><button id="hide">收起到托盘</button></footer>
+  <!-- runtime -->
+</body>
+</html>

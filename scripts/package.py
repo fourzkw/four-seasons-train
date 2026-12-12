@@ -8,7 +8,11 @@ import tarfile
 import gzip
 import json
 import io
+import argparse
 
+parser = argparse.ArgumentParser()
+parser.add_argument('--windows',action='store_true',help='Build the x64 Windows companion with PowerShell and .NET')
+args = parser.parse_args()
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'release'
 OUT.mkdir(exist_ok=True)
@@ -38,17 +42,17 @@ archive('bilibili-toy','dist',['index.html', *('music/'+name for name in tracks)
 archive('douyin-space','out/douyin',['index.html','icon.png'])
 archive('wallpaper-engine','out/wallpaper',['project.json','index.html','preview.png','LICENSE'])
 plugin='plugins/four-seasons-train/'
+assert version==json.loads((ROOT/plugin/'.codex-plugin/plugin.json').read_text(encoding='utf-8'))['version']
 assets_dir=plugin+'skills/train-themes/assets/'
 codex=['.agents/plugins/marketplace.json', plugin+'.codex-plugin/plugin.json', plugin+'LICENSE',
-       plugin+'assets/icon.png', plugin+'skills/train-themes/SKILL.md',assets_dir+'index.html','docs/CODEX.md']
+       plugin+'assets/icon.png', plugin+'skills/train-themes/SKILL.md',assets_dir+'index.html','docs/CODEX.md','docs/WINDOWS.md']
 for season in ('spring','summer','autumn','winter'):
     codex.extend([assets_dir+'desktop/'+season+'.txt',assets_dir+'cli/train-'+season+'.tmTheme'])
 archive('codex-themes','.',codex)
 
 dsh=ROOT/'out/dsh'
 meta=json.loads((dsh/'package.json').read_text(encoding='utf-8'))
-assert version==meta['version']
-target=produce(meta['name']+'-'+version+'.tgz')
+target=produce(meta['name']+'-'+meta['version']+'.tgz')
 with target.open('wb') as raw, gzip.GzipFile(filename='',mode='wb',fileobj=raw,mtime=0) as stream:
     with tarfile.open(fileobj=stream,mode='w') as tar:
         for name in ['LICENSE','README.md','client.js','cordis.patch.yml','host.js','icon.png','package.json']:
@@ -59,6 +63,14 @@ with target.open('wb') as raw, gzip.GzipFile(filename='',mode='wb',fileobj=raw,m
 with tarfile.open(target) as tar:
     assert tar.extractfile('package/package.json').read()==(dsh/'package.json').read_bytes()
 copyfile(ROOT/'四季列车.html',produce('four-seasons-train.html'))
+if args.windows:
+    run(['pwsh','-NoProfile','-File','scripts/build-windows.ps1'], cwd=ROOT, check=True)
+    archive('four-seasons-windows','out/windows',[
+        'FourSeasonsTrain.exe','FourSeasonsTrain.exe.config','WebView2Loader.dll',
+        'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll',
+        'Microsoft.Web.WebView2.WinForms.dll','runtimes/win-x64/native/WebView2Loader.dll',
+        'WebView2-LICENSE.txt','WebView2-NOTICE.txt','LICENSE','install.ps1','README.md'
+    ])
 checksums=[]
 for f in assets:
     checksums.append(sha256(f.read_bytes()).hexdigest()+'  '+f.name)

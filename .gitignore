@@ -5,6 +5,8 @@
 /dist/
 /out/
 /release/
+/platforms/windows/bin/
+/platforms/windows/obj/
 /四季列车.html
 /云间列车.html
 node_modules/
