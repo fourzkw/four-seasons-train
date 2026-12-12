@@ -1,0 +1,54 @@
+# 项目结构
+
+所有版本使用同一套场景和列车时钟。演示录制、手机布局、桌面壁纸和主题工具各自控制显示方式。
+
+```text
+src/
+  scene.js               时钟、换季、镜头、渲染预算
+  sky.js / fallback.js   WebGL 云层、Canvas 2D 回退
+  railway.js             桥梁、列车与蒸汽
+  accents.js / crossing.js  季节动效与破壁动画
+  display.js / ui.js     横屏布局、参数面板及交互
+  music.js / sound.js    音乐播放器、环境声与鸣笛
+  music/                 录音资源和原始授权来源
+platforms/
+  bilibili/              仅 B 站容器使用的 Toy SDK 接入
+  douyin/                天空滑动换季与单曲界面
+  shared/                无工具栏背景页、消息与参数适配
+  wallpaper/             网页壁纸属性和宿主事件
+  dsh/                   模块入口、生命周期、控制面板和样式
+  codex/                 主题色板及离线选色器源码
+plugins/four-seasons-train/  可直接安装的 Codex 插件和技能
+.agents/plugins/         Codex 插件市场清单
+scripts/                 内联打包、主题生成、检查与分发归档
+publish/                 图标与 B 站封面
+qa/                      离线验证、录制与镜头脚本
+docs/                    安装、维护说明和实测截图
+```
+
+## 修改入口
+
+- 改景色、运动或破壁时，先修改 `src/`。页面通过 `window.express` 控制参数、切换、暂停和截图。只有录制脚本请求原生 4K 绘图缓冲区。
+- 互动版由 `src/index.html` 组合。B 站加载六首本地音轨，在匹配的容器里请求横屏。抖音版移除 Toy 桥接和五首扩展音轨，把原版 MP3 内联。构建脚本设定 512 KiB 的项目体积预算，以便及时发现意外引入的大资源。
+- 背景版由 `platforms/shared/background.html` 组合。壁纸直接接收宿主回调。DSH 与主题预览使用只允许脚本运行的沙盒 iframe，父页面发送场景选项，子页面只回传季节名。DSH 没有新增服务端路由。优先保留弹窗、编辑器和输入框的原生底色。
+- 明暗配色和代码高亮映射维护在 `platforms/codex/palettes.json`。修改后执行 `node build.mjs --codex`。为支持从 Git 仓库直接安装，生成的技能资源和图标一并提交。其他编译产物在本地生成或通过 Releases 分发。
+
+## 验证
+
+```sh
+node build.mjs --all
+node scripts/check.mjs
+python -m pip install playwright pillow
+python qa/verify.py
+python qa/platforms.py
+```
+
+浏览器回归测试需要本机 Google Chrome。第一组覆盖可移植版、模拟 Toy 容器、触控、音乐、四季循环、破壁和 WebGL 丢失回退。第二组覆盖离线滑动换季、Wallpaper Engine 属性回调与暂停、Codex 预览和 DSH 挂载及清理。浏览器模拟不能替代各宿主的终端验收。
+
+## 发布
+
+1. 同步根目录、DSH 和 Codex 插件的版本号，运行 `python scripts/package.py`。
+2. 复测 `release/` 下的压缩包并核对 `SHA256SUMS.txt`。仅发布清单内产物，避免将个人配置、调试日志或渲染视频打入包中。
+3. GitHub Release 与各平台审核分别进行。B 站更新使用 `dist/` 的单独预览流程，抖音使用 `out/douyin/`，壁纸导入时保持 `project.json` 和页面相邻。
+
+接口参考 [DSH 客户端模块](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/modules/README.md)、[Wallpaper Engine 用户属性](https://docs.wallpaperengine.io/en/web/customization/properties.html)、[Codex 插件清单](https://developers.openai.com/plugins/build/plugins)。

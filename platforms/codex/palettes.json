@@ -1,0 +1,6 @@
+{
+  "spring":{"name":"春樱","label":"Spring","variant":"light","code":"github-light","surface":"#fff4f4","ink":"#42253d","accent":"#a33262","skill":"#7450a1","added":"#23724a","removed":"#aa3439","muted":"#885c75","sun":"#ffb9cb"},
+  "summer":{"name":"夏林","label":"Summer","variant":"dark","code":"one-dark","surface":"#0f2926","ink":"#e1ffee","accent":"#99e79e","skill":"#89dfdb","added":"#9aecb5","removed":"#ff9f92","muted":"#8ebbb0","sun":"#c4f58c"},
+  "autumn":{"name":"秋日","label":"Autumn","variant":"dark","code":"one-dark","surface":"#301f2a","ink":"#fff1df","accent":"#ffb56e","skill":"#edabd6","added":"#b2e796","removed":"#ff9785","muted":"#c6a1a8","sun":"#ffc17e"},
+  "winter":{"name":"冬夜","label":"Winter","variant":"dark","code":"tokyo-night","surface":"#121d38","ink":"#e6f2ff","accent":"#96d5ff","skill":"#c9b6ff","added":"#8ee2cb","removed":"#ffa9bc","muted":"#9daed2","sun":"#9ddfff"}
+}

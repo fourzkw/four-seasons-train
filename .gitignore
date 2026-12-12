@@ -1,0 +1,21 @@
+# Local test screenshots and the rendered preview movie
+/qa/*.png
+/qa/*.jpg
+/qa/review/
+/dist/
+/out/
+/release/
+/四季列车.html
+/云间列车.html
+node_modules/
+.env
+*.local
+/四季穿行.mp4
+/云间列车-横屏.mp4
+/云间列车-竖屏.mp4
+/云间列车-封面.jpg
+/四季列车-横屏-4K.mp4
+/四季列车-竖屏-4K.mp4
+/四季列车-封面-4K.jpg
+__pycache__/
+*.pyc

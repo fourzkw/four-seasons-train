@@ -1,0 +1,21 @@
+{
+  "name": "four-seasons-train",
+  "version": "1.0.0",
+  "description": "Preview the moving Four Seasons Train and import its four palettes in Codex Desktop or Codex CLI.",
+  "author": {"name":"fourzkw"},
+  "homepage": "https://github.com/fourzkw/four-seasons-train",
+  "repository": "https://github.com/fourzkw/four-seasons-train",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "四季列车 · Four Seasons Train",
+    "shortDescription": "四季动态预览与 Codex 桌面、终端主题",
+    "longDescription": "在离线列车实景中选取春樱、夏林、秋日与冬夜配色，复制桌面主题或为终端安装 TextMate 配色。",
+    "developerName": "fourzkw",
+    "category": "Productivity",
+    "brandColor": "#CC673C",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png",
+    "defaultPrompt": ["预览四季列车的主题，给我秋季桌面配色。","帮我安装四季列车的 Codex CLI 冬季配色。"]
+  }
+}

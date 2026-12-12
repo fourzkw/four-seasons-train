@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2b1926">
+<title>四季列车 · Codex 主题</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{--ink:#fff1df;--surface:#301f2a;--accent:#ffb56e;margin:0;color:#fff7ea;background:#302031;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+iframe,.mist{position:fixed;inset:0;border:0;width:100%;height:100%;pointer-events:none}
+.mist{background:linear-gradient(165deg,#20162458,transparent 34%),linear-gradient(0deg,#1c1022a0,transparent 26%)}
+main{position:relative;display:flex;min-height:100vh;min-height:100svh;flex-direction:column;justify-content:space-between;gap:24vh;padding:clamp(22px,4vw,64px)}
+header,footer,.controls,.sample,nav,.chips{display:flex;align-items:center}
+header,footer,.controls{justify-content:space-between}
+header{align-items:flex-start;gap:20px;text-shadow:0 2px 20px #38203d6b}
+h1{margin:0 0 6px;font:normal clamp(35px,4.5vw,78px)/1.25 "Songti SC",SimSun,serif;letter-spacing:.12em}
+small{font-size:10px;font-weight:600;letter-spacing:.23em}
+button,a{border:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid #ffcb76;outline-offset:4px}
+#pause{background:#35263580;padding:11px;border-radius:50%;border:1px solid #fff4;line-height:0}
+#pause svg{width:19px;height:19px;fill:currentColor}
+section{align-self:center;width:min(885px,100%);padding:16px 22px 17px;border-radius:23px;color:var(--ink);background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid #ffffff40;box-shadow:0 16px 55px #22102740;backdrop-filter:blur(24px);transition:background .5s,color .4s}
+nav{gap:6px;flex:1}
+nav button{background:transparent;padding:8px 14px;border-radius:12px;line-height:1.55;display:grid;text-align:left;gap:1px;transition:background .25s}
+nav button span{font:italic 12px Georgia,serif;opacity:.78}
+nav button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
+nav button:hover:not([aria-pressed=true]),#pause:hover{background:#958b902e}
+.controls{gap:22px}
+.sample{font:14px/1.6 Consolas,monospace;gap:12px}
+.sample code{font:inherit}
+.sample b{color:var(--accent)}
+.sample em{color:var(--skill);font-style:normal}
+.chips{gap:4px}
+.chips i{width:15px;height:25px;border-radius:4px;border:1px solid #8884}
+#copy{border-radius:12px;background:var(--accent);color:var(--surface);font-weight:650;padding:12px 18px}
+footer{gap:12px;border-top:1px solid #958b9047;padding-top:12px;margin-top:14px;font-size:13px}
+footer span{opacity:.83}
+a{color:var(--accent);text-underline-offset:3px;white-space:nowrap}
+textarea{width:100%;height:92px;margin-top:12px;background:var(--surface);color:var(--ink);border:1px solid var(--accent);padding:10px;border-radius:10px;word-break:break-all}
+@media(max-width:880px){.sample code{display:none}.controls{gap:14px}}
+@media(max-width:660px){
+main{padding:22px 16px max(20px,env(safe-area-inset-bottom))}
+section{padding:14px}
+nav{flex-basis:100%;justify-content:space-between;gap:2px}
+nav button{flex:1;text-align:center;padding:6px}
+.controls{flex-wrap:wrap;gap:14px}
+footer{font-size:12px;flex-wrap:wrap;gap:5px}
+.sample code{display:block;font-size:12px}.chips{display:none}
+#copy{padding:10px 12px;font-size:14px}
+}
+@media(max-width:359px){.sample code{display:none}.chips{display:flex}}
+@media(max-height:550px) and (min-width:661px){main{padding:14px 20px;gap:9vh}h1{font-size:30px}section{padding:9px 16px}footer{margin-top:7px;padding-top:6px}nav button{padding:4px 12px}}
+</style>
+</head>
+<body>
+<iframe id="view" title="四季列车动态预览" sandbox="allow-scripts" tabindex="-1"></iframe>
+<div class="mist"></div>
+<main>
+  <header>
+    <div><h1>四季列车</h1><small>FOUR SEASONS TRAIN　/　CODEX</small></div>
+    <button id="pause" title="暂停画面" aria-label="暂停画面"><svg viewBox="0 0 20 20"><path d="M5 3h3v14H5zM12 3h3v14h-3z"/></svg></button>
+  </header>
+  <section aria-label="Codex 主题选择">
+    <div class="controls">
+      <nav aria-label="四季配色"></nav>
+      <div class="sample"><div class="chips"></div><code><em>const</em> sky = <b>☀</b></code></div>
+      <button id="copy" aria-live="polite">复制桌面主题</button>
+    </div>
+    <footer><span id="notice"></span><a id="download" download>下载 CLI 配色 ↓</a></footer>
+    <textarea aria-label="主题导入代码" readonly hidden></textarea>
+  </section>
+</main>
+<!-- picker -->
+</body>
+</html>

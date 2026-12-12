@@ -1,0 +1,19 @@
+{
+  "name": "four-seasons-train",
+  "version": "1.0.0",
+  "private": true,
+  "description": "四季列车 · A procedural train journey through four seasons",
+  "author": "fourzkw",
+  "license": "MIT",
+  "repository": "github:fourzkw/four-seasons-train",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.mjs --all",
+    "build:toy": "node build.mjs --toy",
+    "build:douyin": "node build.mjs --douyin",
+    "build:wallpaper": "node build.mjs --wallpaper",
+    "build:dsh": "node build.mjs --dsh",
+    "build:codex": "node build.mjs --codex",
+    "test": "node scripts/check.mjs"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "dsh-plugin-four-seasons-train",
+  "version": "1.0.0",
+  "description": "四季列车 · DeepSeek Harness 动态云海主题，季节、透明度与列车速度可调",
+  "license": "MIT",
+  "author": "fourzkw",
+  "repository": "github:fourzkw/four-seasons-train",
+  "type": "module",
+  "main": "./host.js",
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.png"
+  },
+  "icon": "./icon.png",
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "immediately": true }
+  }
+}

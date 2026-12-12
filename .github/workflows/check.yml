@@ -1,0 +1,17 @@
+name: Build and check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 scripts/package.py
+      - run: git diff --exit-code -- plugins/
+      - run: cd release && sha256sum -c SHA256SUMS.txt

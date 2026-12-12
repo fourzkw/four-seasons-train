@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>name</key><string>Four Seasons Train · Winter</string>
+<key>settings</key><array>
+<dict><key>settings</key><dict><key>background</key><string>#121d38</string><key>foreground</key><string>#e6f2ff</string><key>caret</key><string>#96d5ff</string><key>selection</key><string>#9daed244</string></dict></dict>
+<dict><key>scope</key><string>comment</string><key>settings</key><dict><key>foreground</key><string>#9daed2</string></dict></dict>
+<dict><key>scope</key><string>keyword, storage, entity.name.tag</string><key>settings</key><dict><key>foreground</key><string>#96d5ff</string></dict></dict>
+<dict><key>scope</key><string>variable, support, constant.numeric</string><key>settings</key><dict><key>foreground</key><string>#c9b6ff</string></dict></dict>
+<dict><key>scope</key><string>entity.name.function, string, markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#8ee2cb</string></dict></dict>
+<dict><key>scope</key><string>invalid, markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#ffa9bc</string></dict></dict>
+<dict><key>scope</key><string>markup.heading, constant.language</string><key>settings</key><dict><key>foreground</key><string>#96d5ff</string></dict></dict>
+</array></dict></plist>

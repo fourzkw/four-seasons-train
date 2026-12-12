@@ -1,0 +1,9 @@
+/* The host provides the outer fullscreen view. The offline mix has one track. */
+#camera,#full,#previous,#next,#repeatSong{display:none}
+#scene{touch-action:none}
+#musicPanel .music-head{justify-content:space-between}
+#musicPanel #songs{align-self:center}
+#musicPanel .transport{justify-content:center}
+@container (max-height:365px){
+  #musicPanel{top:calc(var(--top) + 39px);max-height:calc(100% - var(--top) - 47px)}
+}

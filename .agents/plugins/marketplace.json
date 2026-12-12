@@ -1,0 +1,12 @@
+{
+  "name": "fourzkw",
+  "interface": {"displayName": "fourzkw"},
+  "plugins": [
+    {
+      "name": "four-seasons-train",
+      "source": {"source":"local", "path":"./plugins/four-seasons-train"},
+      "policy": {"installation":"AVAILABLE","authentication":"ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}
