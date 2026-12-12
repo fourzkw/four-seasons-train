@@ -1,33 +1,71 @@
-// Codex 负责启动和关闭本进程。只通过标准输入输出提供插件自带的静态页面。
+// Codex 在本地通过标准输入输出获取面板和背景状态。
 import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
+import {getBackground,setBackground,startBackground} from './overlay.mjs';
 
 const title='四季列车';
-const uri='ui://four-seasons-train/panel.html';
 const mimeType='text/html;profile=mcp-app';
 const panel=new URL('../skills/train-themes/assets/panel.html',import.meta.url);
 const icon=readFileSync(new URL('../assets/icon.png',import.meta.url),'base64');
 const icons=[{src:'data:image/png;base64,'+icon,mimeType:'image/png',sizes:['128x128']}];
-const serverInfo={name:'four-seasons-train',title,version:'1.2.0',icons};
+const serverInfo={name:'four-seasons-train',title,version:'1.3.0',icons};
 const capabilities={tools:{},resources:{}};
-const tool={
-  name:'open_train',title,icons,
-  description:'在 Codex 内打开四季列车控制面板，切换季节、调整云层和车速。设置仅作用于面板内的动态场景。',
-  inputSchema:{type:'object',properties:{},additionalProperties:false},
-  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
-  _meta:{
-    ui:{resourceUri:uri,visibility:['model','app']},
-    'openai/ui':{entrypoints:[{type:'global'},{type:'thread'}]}
-  }
+const readOnly={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
+const empty={type:'object',properties:{},additionalProperties:false};
+const both=['model','app'];
+const range=(description,minimum,maximum,type='number')=>({type,description,minimum,maximum});
+const fields={
+  enabled:{type:'boolean',description:'显示或关闭 Codex 窗口背景'},
+  paused:{type:'boolean',description:'暂停或继续动画'},
+  protect:{type:'boolean',description:'淡化文字和输入区域的画面'},
+  season:{type:'string',enum:['spring','summer','autumn','winter'],description:'春樱、夏林、秋日或冬夜'},
+  manual:{type:'string',enum:['smooth','gate'],description:'手动换季时无感过渡或破壁穿越'},
+  loop:{type:'string',enum:['off','smooth','gate'],description:'固定季节、无感循环或破壁循环'},
+  stay:range('每季停留秒数',15,300,'integer'),
+  fps:range('每秒帧数上限',8,40,'integer'),
+  speed:range('车速倍率',0,3),
+  clouds:range('云层起伏',.1,1.55),
+  zoom:range('视角缩放',.5,1.45),
+  height:range('列车垂直位置',-.18,.13),
+  detail:range('云层细节',0,8),
+  wind:range('风速',0,2),
+  strength:range('画面浓度百分比',5,48,'integer')
 };
-const resource={
-  uri,name:'panel.html',title,mimeType,
+// 两个入口使用独立的资源地址，防止桌面客户端继续使用旧版动画页面。
+const surfaces=[
+  {name:'train_home',type:'global',visibility:['app']},
+  {name:'open_train',type:'thread',visibility:both}
+].map(s=>({...s,uri:'ui://four-seasons-train/'+s.type+'-v130.html'}));
+const resources=surfaces.map(({uri,type})=>({
+  uri,name:type+'.html',title,mimeType,
   _meta:{
     ui:{prefersBorder:false,csp:{connectDomains:[],resourceDomains:[],frameDomains:[]}},
     'openai/ui':{availableDisplayModes:['inline','fullscreen'],preferredDisplayMode:'fullscreen'}
   }
-};
+}));
+const tools=[
+  ...surfaces.map(({name,type,uri,visibility})=>({
+    name,title,icons,
+    description:'打开四季列车的背景控制面板，查看当前状态。面板本身不绘制列车。',
+    inputSchema:empty,annotations:readOnly,
+    _meta:{
+      ui:{resourceUri:uri,visibility},
+      'openai/ui':{entrypoints:[{type}],preferredModelDisplayMode:'fullscreen'}
+    }
+  })),
+  {
+    name:'get_train_background',title:'查看四季列车背景状态',
+    description:'查询本机四季列车背景是否可用、就绪、已启用、已贴合 Codex 窗口及当前场景参数。',
+    inputSchema:empty,annotations:readOnly,_meta:{ui:{visibility:both}}
+  },
+  {
+    name:'set_train_background',title:'调整四季列车背景',
+    description:'更改当前用户在本机 Codex 窗口上的四季列车背景。仅传需要修改的参数。用 enabled 开关背景，用 paused 暂停或继续。',
+    inputSchema:{type:'object',properties:fields,additionalProperties:false,minProperties:1},
+    annotations:{...readOnly,readOnlyHint:false},_meta:{ui:{visibility:both}}
+  }
+];
 
 // 使用 Codex 支持的 initialize 握手。对 server/discover 探测返回方法未实现，
 // 使支持两套协议的客户端回到握手流程。
@@ -35,7 +73,29 @@ const versions=['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
 const isObject=value=>value!==null && typeof value==='object' && !Array.isArray(value);
 const failure=(code,message,data)=>({error:{code,message,data}});
 const ok=result=>({result});
-const toolResult=(text,isError=false)=>({content:[{type:'text',text}],isError});
+const toolError=text=>ok({content:[{type:'text',text}],isError:true});
+const labels={spring:'春樱',summer:'夏林',autumn:'秋日',winter:'冬夜'};
+function statusResult(state){
+  const current=state.available && state.enabled ? labels[state.settings?.season] : '';
+  const text=[title,state.status,current].filter(Boolean).join(' · ');
+  return ok({content:[{type:'text',text}],structuredContent:state,isError:false});
+}
+
+function callTool(name,args={}){
+  const tool=tools.find(t=>t.name===name);
+  if(!tool) return failure(-32602,'找不到此工具');
+  if(!isObject(args)) return failure(-32602,'工具参数必须是对象');
+  const count=Object.keys(args).length;
+  const update=name==='set_train_background';
+  if(!update && count) return toolError('此工具不接收参数，请使用空对象。');
+  if(update && !count) return toolError('请提供至少一个背景参数。');
+  try{
+    return statusResult(update ? setBackground(args) : getBackground());
+  }catch(error){
+    const message=error instanceof Error && !error.code ? error.message : '无法访问本机背景设置，请检查安装目录和文件权限';
+    return toolError('四季列车 · '+message);
+  }
+}
 
 function respond({method,params={}}){
   if(!isObject(params)) return failure(-32602,'参数必须是对象');
@@ -50,22 +110,17 @@ function respond({method,params={}}){
       return ok({protocolVersion:versions.includes(requested)?requested:versions[0],capabilities,serverInfo});
     }
     case 'ping': return ok({});
-    case 'tools/list': return ok({tools:[tool]});
-    case 'resources/list': return ok({resources:[resource]});
+    case 'tools/list': return ok({tools});
+    case 'resources/list': return ok({resources});
     case 'resources/templates/list': return ok({resourceTemplates:[]});
-    case 'tools/call': {
-      if(params.name!==tool.name) return failure(-32602,'找不到此工具');
-      const args=params.arguments;
-      if(args!==undefined && !isObject(args)) return failure(-32602,'工具参数必须是对象');
-      if(args && Object.keys(args).length) return ok(toolResult('打开四季列车无需参数，请使用空对象。',true));
-      return ok(toolResult('在四季列车面板中选择季节，或展开场景参数调整列车和云层。'));
-    }
+    case 'tools/call': return callTool(params.name,params.arguments);
     case 'resources/read': {
       if(typeof params.uri!=='string') return failure(-32602,'缺少资源 URI');
-      if(params.uri!==uri) return failure(-32002,'找不到此资源');
+      const resource=resources.find(r=>r.uri===params.uri);
+      if(!resource) return failure(-32002,'找不到此资源');
       // 绝不将传入的 URI 拼接到文件路径。
       const text=readFileSync(panel,'utf8');
-      return ok({contents:[{uri,mimeType,text,_meta:resource._meta}]});
+      return ok({contents:[{uri:resource.uri,mimeType,text,_meta:resource._meta}]});
     }
     default: return failure(-32601,'不支持此方法');
   }
@@ -85,6 +140,8 @@ function handle(line){
   catch{return {id,...failure(-32603,'无法读取插件内的四季列车面板，请检查插件是否完整')};}
 }
 
+// 即使本机尚未安装背景组件，宿主仍能加载控制面板并查询状态。
+try{startBackground();}catch{/* 具体状态由 getBackground 返回。 */}
 const lines=createInterface({input:process.stdin,terminal:false,crlfDelay:Infinity});
 for await(const line of lines){
   const reply=handle(line);

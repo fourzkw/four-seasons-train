@@ -27,11 +27,12 @@ for(const page of [scene,panel]){
   assert(!/https?:\/\/|data:audio\//.test(page));
 }
 assert(panel.includes('window.trainPanel=') && !scene.includes('window.trainPanel='));
-assert(sidebar.includes('ui/initialize') && sidebar.includes('window.trainBackdrop='));
-assert(!/https?:\/\/|<iframe|chrome\.webview|FourSeasonsTrain\.exe|{{icon}}/.test(sidebar));
+assert(sidebar.includes('ui/initialize') && sidebar.includes('set_train_background') && sidebar.includes('get_train_background'));
+assert(!/<canvas\b|<iframe\b|window\.trainBackdrop=|chrome\.webview|FourSeasonsTrain\.exe|{{icon}}/.test(sidebar));
 const mcp=json(plugin+'/.mcp.json').mcpServers.four_seasons_train;
 assert.equal(mcp.command,'node');
 assert(size(plugin+'/'+mcp.args[0])>0);
+assert(size(plugin+'/mcp/overlay.mjs')>0);
 assert(size('dist/index.html')<1024**2 && toy.includes('setContainerMode'));
 const songNames=[...toy.matchAll(/'\.\/music\/([\w-]+\.mp3)'/g)].map(m=>m[1]);
 assert.equal(songNames.length,6);

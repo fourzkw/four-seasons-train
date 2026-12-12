@@ -1,16 +1,19 @@
 # 四季列车 · Codex 主题
 
-## 在侧栏或对话中打开
+## 让列车覆盖整个聊天窗口
 
-1.2.0 起，插件用同一个 [MCP Apps 页面](https://developers.openai.com/plugins/build/extensions) 提供全局侧栏和会话入口。需要支持这些功能的 Codex 桌面版和 Node.js 20+。安装后重新打开客户端，点击左侧「四季列车」。若客户端折叠了入口，可查看「更多」，或在本地新会话中说「打开四季列车控制面板」。不同版本的入口排列可能不同。
+1. 需要 Windows x64、.NET Framework 4.8、WebView2 运行时、Node.js 20+ 和支持 [MCP Apps](https://developers.openai.com/plugins/build/extensions) 的 ChatGPT 桌面客户端。先关闭旧版托盘程序或在当前面板关掉聊天背景。
+2. [下载 Windows 绘图组件](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压，在解压目录打开 PowerShell 运行 `.\install.ps1`。插件和组件都需 1.3.0 或更高版本。无需打开开始菜单里的托盘程序。
+3. 按下方说明安装或更新插件。到本地会话发送「开启四季列车聊天背景」，或在「更多」中查找 **四季列车** 并打开背景开关。如果客户端支持固定，可以把入口固定到左侧。桌面链接为 `codex://plugins/four-seasons-train@fourzkw/app/train_home`。
+4. 面板中选择春樱、夏林、秋日或冬夜，调整浓度、车速、云层和循环方式。文字难读时降低画面浓度，并开启「淡化文字区与输入区」。选择「固定」即可停留在一季。面板收起后动画继续播放。
 
-全局入口打开完整场景。对话入口可以边聊天边看列车。每个面板独立绘制，不改变聊天区背景。在「场景参数」里设置季节、循环方式、车速和云层。按住车头、鸣笛按钮或 W 键鸣笛，按 H 或点右上角的按钮收起和恢复参数。页面会尝试把参数保存在本地，存储受限时仍可在当前面板内操作。
+关闭背景时，切换面板中的开关或发送「关闭四季列车背景」。如要卸载或停用插件，建议先关闭背景。首次安装默认关闭。对话和侧栏共用同一份本机设置。1.2 版中已经打开的动画卡片或旧 HTML 标签页可以关闭，新版面板仅显示控制项。旧版独立托盘模式和插件模式不能同时使用。
 
 ### 为什么任务管理器里会有 Node
 
-Codex 通过[本机标准输入输出](https://developers.openai.com/plugins/deploy/desktop-only)启动插件。一个 Node 子进程向客户端列出两个入口，提供插件自带的图标和 HTML。它没有独立窗口，不监听端口，不读取对话，也不负责绘制动画。进程存续时间由客户端管理，关闭页面后客户端可能继续保留连接。无需启动 `FourSeasonsTrain.exe`。
+Codex 通过[本机标准输入输出](https://developers.openai.com/plugins/deploy/desktop-only)连接 Node 子进程。它提供入口和面板，读取及更新本机参数。它不监听端口，也不读取对话。启用后，插件启动 `FourSeasonsTrain.exe --overlay`，通过 WebView2 绘制可穿透的透明图层。它位于窗口上方，可能轻微改变文字对比度，不修改 ChatGPT 客户端或系统启动项。
 
-希望单独体验页面时，可用浏览器直接打开 [panel.html](../plugins/four-seasons-train/skills/train-themes/assets/panel.html)。离线文件不需要 Node。已经运行 1.1.0 [Windows 叠加层](WINDOWS.md)的用户可在托盘点「还原并退出」，保留安装文件不会影响插件。
+窗口最小化或失去焦点并被遮挡时图层隐藏并暂停。另一块显示器上的聊天窗口仍完整可见时可以继续播放。ChatGPT 所有主窗口关闭数秒后绘图进程退出。下次插件服务加载时，已启用的背景会恢复。设置和状态位于 `%LOCALAPPDATA%\FourSeasonsTrain\overlay`。独立打开 panel.html 无法控制绘图组件。若没有画面，请在本地会话发送「检查四季列车背景状态」，确认已安装 Windows 组件且未打开旧版托盘。[Windows 使用说明](WINDOWS.md)
 
 ## 可选配色
 

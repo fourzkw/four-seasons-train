@@ -24,6 +24,9 @@ foreach($file in $files) {
     if ($src -ne $to) {Copy-Item -LiteralPath $src -Destination $to}
     if ((Get-FileHash -LiteralPath $src).Hash -ne (Get-FileHash -LiteralPath $to).Hash) {throw "Copy mismatch: $file"}
 }
+# A v1.2 or earlier local installation does not support the windowless control mode.
+$receipt=@{protocol=1;sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash}
+[IO.File]::WriteAllText((Join-Path $dest 'overlay.json'),($receipt|ConvertTo-Json -Compress))
 $programs=[Environment]::GetFolderPath('Programs')
 $shortcut=Join-Path $programs 'Four Seasons Train - Codex.lnk'
 $shell=New-Object -ComObject WScript.Shell

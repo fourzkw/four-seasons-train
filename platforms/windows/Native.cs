@@ -105,6 +105,18 @@ namespace FourSeasonsTrain
             return GetWindowRect(hwnd,out Rect r) && r.Left<scene.Right && r.Right>scene.Left &&
                 r.Top<scene.Bottom && r.Bottom>scene.Top;
         }
+        internal static bool Uncovered(IntPtr host,IntPtr layer,Rect scene){
+            // A visible chat on a second monitor can keep playing without focus.
+            // Exclude this layer and narrow shell borders around otherwise empty monitors.
+            Rect inner=scene;
+            inner.Left+=4;inner.Right-=4;inner.Top+=4;inner.Bottom-=4;
+            var h=GetWindow(host,Previous);
+            for(int i=0;i<256 && h!=IntPtr.Zero;i++){
+                if(h!=layer && Occludes(h,inner)) return false;
+                h=GetWindow(h,Previous);
+            }
+            return h==IntPtr.Zero;
+        }
         internal static bool Attach(IntPtr layer, IntPtr target, Rect rect){
             LastPositionError="style";
             if((GetWindowLong(layer,Style)&(Transparent|NoActivate))!=(Transparent|NoActivate)) return false;

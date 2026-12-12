@@ -8,161 +8,151 @@
   <style>
     *{box-sizing:border-box}
     :root{
-      --paper:#fffaf3;--ink:#372c2a;--secondary:#74635e;--line:#4424191e;
-      --accent:#ae4b20;--tint:#ffe7cf;--gap:clamp(18px,3.2vw,44px);--top:0px;--bottom:0px;
+      color-scheme:light dark;
+      --page:light-dark(#f7f5f1,#1d1c1b);--surface:light-dark(#fffefa,#282725);
+      --text:light-dark(#312d29,#f5f1ec);--muted:light-dark(#736a62,#bfb6aa);
+      --stroke:light-dark(#34251620,#f9f1e524);--rail:light-dark(#3a240c16,#fff2);
+      --accent:light-dark(#aa4d20,#ffb280);--error:light-dark(#b12b29,#ff9c9b);
+      --tint:color-mix(in srgb,var(--accent) 10%,var(--surface));
+      --top:0px;--bottom:0px;--pad:clamp(15px,4.5vw,30px);
       font:14px/1.45 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
-      color:var(--ink);background:#473846
+      color:var(--text);background:var(--page)
     }
-    body{margin:0;height:100vh;height:100dvh;overflow:hidden;position:relative;isolation:isolate}
-    svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-    button,select,input{font:inherit;color:inherit;cursor:pointer;min-width:0;accent-color:var(--accent)}
-    button,select{border:0;background:none;border-radius:10px;padding:0}
-    button{display:inline-flex;align-items:center;justify-content:center;gap:7px;user-select:none}
-    button:not(:disabled):hover{filter:brightness(.94)}
-    button:active{transform:scale(.97)}
-    button:disabled,select:disabled{opacity:.46;cursor:default}
-    :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    :root[data-theme=light]{color-scheme:light}
+    :root[data-theme=dark]{color-scheme:dark}
+    [data-season=spring]{--tone:light-dark(#a9406b,#ffa9c9)}
+    [data-season=summer]{--tone:light-dark(#216d53,#87dbb6)}
+    [data-season=autumn]{--tone:light-dark(#aa4d20,#ffb280)}
+    [data-season=winter]{--tone:light-dark(#3766a3,#97c8ff)}
+    body{margin:0;padding:var(--top) 0 var(--bottom);min-width:0}
+    main{width:min(100%,760px);margin:auto;padding:clamp(14px,5vh,54px) var(--pad)}
+    svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+    button,select,input,a{font:inherit;color:inherit;cursor:pointer;min-width:0;accent-color:var(--accent)}
+    button,select{border:1px solid var(--stroke);background:var(--surface);border-radius:9px}
+    button,a{display:inline-flex;align-items:center;justify-content:center;gap:6px;user-select:none;text-decoration:none}
+    button{min-height:34px;padding:6px 11px}
+    button:not(:disabled):hover,select:not(:disabled):hover{border-color:var(--accent)}
+    button:not(:disabled):active{background:var(--tint)}
+    button:disabled,select:disabled,input:disabled{opacity:.52;cursor:default}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
     [hidden]{display:none!important}
-    #landscape,canvas,#landscape::after{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-    #landscape{z-index:0}
-    canvas{pointer-events:none}
-    #landscape::after{content:"";pointer-events:none;background:linear-gradient(152deg,#1e152d69,transparent 40%),linear-gradient(0deg,#2b142958,transparent 16%)}
-    #cab{position:absolute;translate:-50% -50%;z-index:1;touch-action:none}
-    #cab:focus-visible,.glass:focus-visible{outline-color:#fff}
-    header{position:absolute;inset:calc(var(--gap) + var(--top)) auto auto var(--gap);color:#fffaf3;text-shadow:0 2px 9px #25183166;pointer-events:none}
-    header,.controls{z-index:2}
-    h1{font:normal clamp(30px,3.2vw,52px)/1.16 "STSong",SimSun,serif;letter-spacing:.11em;margin:0}
-    header small{font:600 clamp(9px,1vw,13px)/2.3 "Segoe UI",system-ui,sans-serif;letter-spacing:.23em}
-    .controls{display:flex;gap:9px;position:absolute;left:var(--gap);bottom:calc(var(--gap) + var(--bottom))}
-    .glass{background:#211b28a8;border:1px solid #fff6;color:#fffdf9;backdrop-filter:blur(13px);border-radius:24px;padding:0 16px;height:42px;font-size:13px}
-    .glass:hover{background:#231930d6}
-    .glass svg{width:17px;height:17px}
-    #whistle{touch-action:none}
-    #whistle.active{background:#fffaf0;color:#483026}
-    #open{position:absolute;right:var(--gap);top:calc(var(--gap) + var(--top));z-index:3}
-    #panel{
-      position:absolute;z-index:2;top:calc(var(--gap) + var(--top));right:var(--gap);
-      width:clamp(328px,29vw,372px);max-height:calc(100% - var(--gap) * 2 - var(--bottom) - var(--top));
-      display:flex;flex-direction:column;overflow:hidden;border-radius:21px;
-      box-shadow:0 18px 70px #27192830,0 2px 8px #2211250d;
-      background:var(--paper);border:1px solid #ffffff80
-    }
-    .heading,.row,.field,.range,summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
-    .heading{padding:17px 17px 13px 21px;flex:none}
-    h2{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:600;letter-spacing:.06em;margin:0}
-    h2 svg{color:var(--accent)}
-    #close{width:32px;height:32px;border-radius:50%;background:#4024150b;color:var(--secondary)}
-    #close svg{width:17px;height:17px}
-    #settings{overflow:auto;overscroll-behavior:contain;padding:2px 20px 15px;scrollbar-width:thin;scrollbar-color:#7c62555e transparent}
-    nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-    nav button{flex-direction:column;gap:5px;height:69px;background:#fffefa;border:1px solid var(--line);font-size:13px}
-    nav svg{width:23px;height:23px;color:var(--tone)}
-    nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint);font-weight:600}
-    section{margin-top:17px;border-top:1px solid var(--line);padding-top:12px}
-    .row,.field{min-height:38px;font-size:13px}
-    .row{margin:18px 0 6px}
-    .group{display:flex;gap:2px;padding:3px;border-radius:10px;background:#5032220d}
-    .group button{padding:6px 11px;font-size:13px;border-radius:8px;color:var(--secondary)}
-    .group button[aria-pressed=true]{color:#fff;background:var(--accent)}
-    select{padding:5px 7px 5px 8px;background:#fffefb;border:1px solid var(--line);min-width:100px}
-    .range{height:39px;display:grid;grid-template-columns:60px minmax(0,1fr) 45px;font-size:13px}
-    input[type=range]{width:100%;margin:0;appearance:none;background:transparent;height:28px}
-    input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,var(--accent) var(--val),#412d231c var(--val));border-radius:6px}
-    input[type=range]::-webkit-slider-thumb{appearance:none;background:white;width:16px;height:16px;border-radius:50%;border:2px solid var(--accent);margin-top:-5.5px;box-shadow:0 1px 4px #50261515}
+    header,.banner,.line,.row,summary,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    header{justify-content:flex-start;margin:0 0 21px;gap:13px}
+    .mark{display:grid;place-items:center;width:49px;height:49px;border-radius:16px;background:var(--tint);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 21%,transparent)}
+    .mark svg{width:31px;height:31px;stroke-width:1.45}
+    h1{font-size:24px;line-height:1.2;font-weight:620;letter-spacing:.08em;margin:0}
+    small{display:block;margin-top:4px;color:var(--muted);font:600 10px/1.3 "Segoe UI",system-ui,sans-serif;letter-spacing:.14em}
+    .banner{padding:15px 17px;border:1px solid var(--stroke);border-radius:15px;background:var(--surface)}
+    .banner label{font-weight:600}
+    #status{color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:5px}
+    #status::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;vertical-align:1px;margin:0 7px 0 1px}
+    #status[data-state=on]::before{background:light-dark(#2d946b,#78dba7)}
+    #status[data-state=waiting]::before{background:var(--accent)}
+    #status[data-state=error]{color:var(--error)}
+    #retry,#launch{margin:9px 0 0;padding:4px 9px;border:1px solid currentColor;border-radius:7px;min-height:28px;color:var(--accent);font-size:12px}
+    #enabled{margin:0;appearance:none;width:45px;height:26px;border-radius:14px;background:light-dark(#bdb6af,#6f6965);flex:none}
+    #enabled::before{content:"";display:block;margin:3px;border-radius:50%;width:20px;height:20px;background:white;box-shadow:0 1px 4px #0002}
+    #enabled:checked{background:var(--accent)}
+    #enabled:checked::before{transform:translateX(19px);background:light-dark(white,#211d1a)}
+    fieldset{border:0;min-width:0;padding:0;margin:0}
+    h2{font-size:14px;font-weight:600;letter-spacing:.03em;margin:0}
+    .line{margin:18px 0 10px}
+    #pause{min-height:32px;padding:5px 10px;border-radius:18px;font-size:12px}
+    #pause svg{width:15px;height:15px}
+    nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.7vw,12px)}
+    nav button{position:relative;flex-direction:column;padding:12px 1px 10px;gap:6px;min-height:74px;font-size:13px;border-radius:13px}
+    nav button:not(:disabled):hover{border-color:var(--tone)}
+    nav svg{color:var(--tone);width:25px;height:25px;stroke-width:1.6}
+    nav button[aria-pressed=true]{background:var(--tint);border-color:var(--tone);color:var(--tone);font-weight:600}
+    nav button[aria-pressed=true]::after{content:"";position:absolute;right:8px;top:7px;width:4px;height:8px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(42deg)}
+    .columns{display:grid;gap:0 6%;margin:13px 0}
+    .row{min-height:43px;font-size:13px}
+    #loop{display:flex;gap:2px;padding:3px;background:var(--rail);border-radius:10px}
+    #loop button{padding:5px clamp(9px,2vw,14px);background:transparent;color:var(--muted);border-color:transparent;min-height:29px;border-radius:8px}
+    #loop button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #20181216;font-weight:600}
+    select{min-width:103px;padding:6px 8px}
+    #ranges{border-top:1px solid var(--stroke);padding-top:9px;margin-top:8px}
+    .range{height:41px;display:grid;align-items:center;grid-template-columns:59px minmax(0,1fr) 44px;gap:10px;font-size:13px}
+    input[type=range]{width:100%;margin:0;appearance:none;background:transparent;height:32px}
+    input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,var(--accent) var(--val),var(--rail) var(--val));border-radius:6px}
+    input[type=range]::-webkit-slider-thumb{appearance:none;background:var(--surface);width:17px;height:17px;border-radius:50%;border:2px solid var(--accent);margin-top:-6px;box-shadow:0 1px 4px #50261522}
     output{font:13px "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;color:var(--accent)}
-    details{color:var(--ink)}
-    summary{color:var(--secondary);cursor:pointer;min-height:39px;font-size:13px;list-style:none}
+    details{border-block:1px solid var(--stroke)}
+    summary{font-size:13px;cursor:pointer;min-height:44px;list-style:none}
     summary::-webkit-details-marker{display:none}
-    summary::after{content:"＋";font-size:17px}
-    details[open] summary::after{content:"－"}
-    #reset{margin:12px 0 4px;border:1px solid var(--line);width:100%;min-height:35px;color:var(--secondary);font-size:13px}
-    body.clean #landscape::after{display:none}
-    body.clean header,body.clean .controls{display:none}
-    body.clean #open{padding:0;width:42px}
-    body.clean #open span{display:none}
-    @media (max-width:910px) {
-      :root{--gap:18px}
-      body:not(.clean){display:grid;grid-template-rows:minmax(166px,48%) minmax(0,1fr)}
-      body:not(.clean) #landscape{position:relative;inset:auto;min-height:0}
-      #panel{position:relative;inset:auto;width:100%;height:100%;max-height:none;border:0;box-shadow:none;border-radius:0;padding-bottom:var(--bottom)}
-      #settings{padding:1px 19px 18px}
-      .heading{padding:10px 15px 8px 19px}
-      h2{font-size:15px}
-      .glass{height:36px;padding:0 13px;font-size:12px}
-      .controls{gap:7px;bottom:14px}
-      .heading,#settings{width:min(100%,620px);margin-inline:auto}
-      nav button{height:54px;flex-direction:row;gap:6px}
-      nav svg{width:18px;height:18px}
-      .row{margin-top:13px}
-      .field{min-height:37px}
-      section{margin-top:11px;padding-top:8px}
+    summary svg{width:17px;height:17px;color:var(--muted)}
+    details[open] summary svg{transform:rotate(180deg)}
+    #extras{padding-bottom:10px}
+    #protect{width:17px;height:17px;margin:0 2px 0 0}
+    footer{justify-content:flex-end;margin-top:14px}
+    #reset{color:var(--muted);font-size:12px}
+    @media(min-width:660px){
+      main{padding-block:clamp(26px,7vh,90px)}
+      .columns,#extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6%}
+      nav button{min-height:86px;font-size:14px}
+      .columns{margin:23px 0}
+      #ranges{border:0;padding:0;margin:0}
+      .line{margin:24px 0 14px}
+      .banner{padding:18px 20px}
+      #extras .row:first-child{grid-column:1/-1}
     }
-    @media(max-width:410px){
-      :root{--gap:15px}
-      nav button{height:60px;flex-direction:column;gap:3px}
-      .heading{padding-left:16px}
-      #settings{padding-inline:16px}
-      .group button{padding-inline:8px}
+    @media(max-width:360px){
+      main{padding:14px 12px}
+      header{margin-bottom:13px}
+      .banner{padding:12px}
+      nav button{font-size:12px;min-height:66px;gap:4px}
+      nav svg{width:21px;height:21px}
+      #loop button{padding:4px 7px}
     }
-    @media(max-width:910px) and (max-height:510px){
-      body:not(.clean){grid-template-rows:minmax(120px,41%) minmax(0,1fr)}
-      h1{font-size:24px}
-      .controls{bottom:auto;left:auto;right:var(--gap);top:calc(var(--gap) + var(--top))}
-      .glass{width:34px;padding:0}
-      .glass span{display:none}
-      .heading{padding-block:6px}
-    }
-    @media(prefers-color-scheme:dark){
-      :root{--paper:#252321;--ink:#f7f1e9;--secondary:#c9c1b9;--line:#fff2}
-      #panel{border-color:#ffffff21}
-      nav button,select,.group,#close{background:#ffffff0b;color:var(--ink)}
-      select option{background:var(--paper)}
-      nav svg{color:var(--bright)}
-      .group button[aria-pressed=true]{color:#241e20}
-      input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--accent) var(--val),#fff3 var(--val))}
-    }
+    @media(max-width:275px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}.row{flex-wrap:wrap;gap:5px;padding:4px 0}}
   </style>
 </head>
 <body>
-  <main id="landscape" aria-label="云海中的四季列车">
-    <canvas id="scene"></canvas><canvas id="crossing" hidden></canvas>
-    <button id="cab" aria-label="按住车头鸣笛"></button>
-    <header><h1>四季列车</h1><small>FOUR SEASONS TRAIN</small></header>
-    <div class="controls">
-      <button class="glass" id="pause" title="暂停行驶" aria-label="暂停行驶">
-        <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg><span>暂停</span>
-      </button>
-      <button class="glass" id="whistle" title="按住鸣笛 · W" aria-label="按住鸣笛">
-        <svg viewBox="0 0 24 24"><path d="M2 9h4l8-5v16l-8-5H2zM6 15l1 5h3l-1-3m8-9q3 4 0 8m3-11q5 7 0 14"/></svg><span>鸣笛</span>
-      </button>
+<main id="panel">
+  <header>
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32"><rect x="6" y="4" width="20" height="21" rx="5"/><path d="M6 16h20M16 9v7M6 9h20M11 25l-4 4m14-4 4 4M9 28h14M13 4V2h6v2"/><circle cx="11" cy="20.5" r="1.3"/><circle cx="21" cy="20.5" r="1.3"/></svg>
     </div>
-    <button id="open" class="glass" aria-label="打开场景参数" title="打开场景参数 · H" aria-controls="panel" hidden>
-      <svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
-    </button>
-  </main>
-  <aside id="panel" aria-label="列车控制面板">
-    <div class="heading">
-      <h2><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>场景参数</h2>
-      <button id="close" aria-label="收起面板" title="收起面板 · H"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    <div><h1>四季列车</h1><small>FOUR SEASONS TRAIN</small></div>
+  </header>
+  <div class="banner">
+    <div>
+      <label for="enabled">聊天窗口背景</label>
+      <div id="status" role="status" aria-live="polite">正在读取背景状态…</div>
+      <button id="retry" hidden>重新连接</button>
+      <a id="launch" href="codex://plugins/four-seasons-train@fourzkw/app/train_home" hidden>在桌面端打开</a>
     </div>
-    <div id="settings">
-      <nav aria-label="选择季节">
-        <button data-season="spring"><svg viewBox="0 0 24 24"><path d="M12 8C2 2 3 17 9 13C1 22 16 25 12 15C16 26 25 14 15 13C26 13 21 2 14 9C20 0 6 0 12 8Z"/><circle cx="12" cy="12" r="2"/></svg>春樱</button>
-        <button data-season="summer"><svg viewBox="0 0 24 24"><path d="M5 18C-2 6 14 6 20 3C22 17 14 23 5 18ZM3 21 15 10"/></svg>夏林</button>
-        <button data-season="autumn"><svg viewBox="0 0 24 24"><path d="m12 22 0-6M12 18l-7 1 1-3-4-5 4 0 0-4 4 3 2-8 2 8 4-3 0 4 4 0-4 5 1 3-7-1Z"/></svg>秋日</button>
-        <button data-season="winter"><svg viewBox="0 0 24 24"><path d="M12 2v20m-3-17 3 3 3-3M9 19l3-3 3 3M3 7l18 10M3 17 21 7M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4m10-12-1 4 4 1"/></svg>冬夜</button>
-      </nav>
-      <div class="row"><span>四季循环</span><div class="group" id="loop" role="group" aria-label="循环方式"><button value="off">固定</button><button value="smooth">无感</button><button value="gate">破壁</button></div></div>
-      <label class="field">手动换季<select id="manual"><option value="smooth">无感过渡</option><option value="gate">破壁穿越</option></select></label>
-      <label class="field">每季停留<select id="stay"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="300">5 分钟</option></select></label>
-      <section id="ranges" aria-label="场景调节"></section>
-      <details><summary>更多场景参数</summary>
-        <div id="extras"></div>
-        <label class="field">帧率上限<select id="fps"><option value="12">12 FPS</option><option value="18">18 FPS</option><option value="24">24 FPS</option><option value="30">30 FPS</option></select></label>
-        <button id="reset">恢复默认参数</button>
-      </details>
+    <input id="enabled" type="checkbox" role="switch" aria-label="聊天窗口背景" disabled>
+  </div>
+  <fieldset id="settings" disabled>
+    <div class="line">
+      <h2>季节</h2>
+      <button id="pause"><svg viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8-14v14"/></svg><span>暂停行驶</span></button>
     </div>
-  </aside>
-  <!-- runtime -->
+    <nav aria-label="选择季节">
+      <button data-season="spring"><svg viewBox="0 0 24 24"><path d="M12 8C2 2 3 17 9 13C1 22 16 25 12 15C16 26 25 14 15 13C26 13 21 2 14 9C20 0 6 0 12 8Z"/><circle cx="12" cy="12" r="2"/></svg>春樱</button>
+      <button data-season="summer"><svg viewBox="0 0 24 24"><path d="M5 18C-2 6 14 6 20 3C22 17 14 23 5 18ZM3 21 15 10"/></svg>夏林</button>
+      <button data-season="autumn"><svg viewBox="0 0 24 24"><path d="m12 22 0-6M12 18l-7 1 1-3-4-5 4 0 0-4 4 3 2-8 2 8 4-3 0 4 4 0-4 5 1 3-7-1Z"/></svg>秋日</button>
+      <button data-season="winter"><svg viewBox="0 0 24 24"><path d="M12 2v20m-3-17 3 3 3-3M9 19l3-3 3 3M3 7l18 10M3 17 21 7M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4m10-12-1 4 4 1"/></svg>冬夜</button>
+    </nav>
+    <div class="columns">
+      <div>
+        <div class="row"><span>四季循环</span><div id="loop" role="group" aria-label="循环方式"><button value="off">固定</button><button value="smooth">无感</button><button value="gate">破壁</button></div></div>
+        <label class="row">手动换季<select id="manual"><option value="smooth">无感过渡</option><option value="gate">破壁穿越</option></select></label>
+        <label class="row">每季停留<select id="stay"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="300">5 分钟</option></select></label>
+      </div>
+      <div id="ranges"></div>
+    </div>
+    <details>
+      <summary>更多场景参数<svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></summary>
+      <div id="extras">
+        <label class="row">淡化文字区与输入区<input type="checkbox" id="protect"></label>
+        <label class="row">帧率上限<select id="fps"><option value="8">8 FPS</option><option value="12">12 FPS</option><option value="18">18 FPS</option><option value="24">24 FPS</option><option value="30">30 FPS</option><option value="40">40 FPS</option></select></label>
+      </div>
+    </details>
+    <footer><button id="reset">恢复默认参数</button></footer>
+  </fieldset>
+</main>
+<!-- runtime -->
 </body>
 </html>

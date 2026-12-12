@@ -16,8 +16,8 @@
 | 抖音互动空间 | [douyin-space.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/douyin-space.zip) | 解压后可离线打开 `index.html`，附 300 × 300 图标。在天空左右滑动换季。 |
 | Wallpaper Engine | [wallpaper-engine.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/wallpaper-engine.zip) | 将完整项目解压到 `wallpaper_engine/projects/myprojects/four-seasons-train/`，保留 `project.json` 在该目录第一层，在壁纸编辑器中打开项目。 |
 | DeepSeek Harness | [DSH 插件包](https://github.com/fourzkw/four-seasons-train/releases/latest/download/dsh-plugin-four-seasons-train-1.0.0.tgz) | 用 `dsh plugin` 安装，点右侧列车按钮切换季节、透明度和速度。[安装与卸载](platforms/dsh/README.md) |
-| Codex 侧栏应用 | [codex-themes.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/codex-themes.zip) | 在 Codex 侧栏或对话面板打开动态列车，附桌面配色与终端高亮。[安装指南](docs/CODEX.md) |
-| Windows x64 可选叠加层 | [four-seasons-windows.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip) | 独立托盘程序，在整个 Codex 窗口上叠加列车和云海。[安装与退出](docs/WINDOWS.md) |
+| Codex 插件 | [codex-themes.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/codex-themes.zip) | 侧栏和会话面板调节聊天背景，附桌面配色与终端高亮。[安装指南](docs/CODEX.md) |
+| Windows x64 绘图组件 | [four-seasons-windows.zip](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip) | 聊天背景需要此组件。安装后可由插件管理，也可独立使用托盘模式。[安装与退出](docs/WINDOWS.md) |
 
 发布包和校验值统一放在 [GitHub Releases](https://github.com/fourzkw/four-seasons-train/releases/latest)。上表中的创作者包可用于本地开发与导入。B 站有现成作品链接，其他平台的包没有提交到各自的商店或审核流程。
 
@@ -45,20 +45,20 @@ dsh plugin --profile desktop add ./dsh-plugin-four-seasons-train-1.0.0.tgz
 
 ### Codex 侧栏应用
 
-在支持 [MCP Apps 入口](https://developers.openai.com/plugins/build/extensions) 的 Codex 桌面版中安装插件。需要 Node.js 20 或更高版本。
+在 Windows x64 上先[下载绘图组件](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压并在解压目录用 PowerShell 执行 `.\install.ps1`。使用支持 [MCP Apps 入口](https://developers.openai.com/plugins/build/extensions) 的桌面客户端和 Node.js 20 或更高版本。
 
 ```sh
 codex plugin marketplace add fourzkw/four-seasons-train
 codex plugin add four-seasons-train@fourzkw
 ```
 
-重新打开桌面客户端，在侧栏或「更多」中选择 **四季列车**。也可从对话面板打开，或在新会话发送「打开四季列车控制面板」。直接在面板选择春樱、夏林、秋日或冬夜，按住车头鸣笛，按 **H** 收起控制面板。
+在本地会话中说「开启四季列车聊天背景」，或在「更多」里查找 **四季列车**，打开面板里的背景开关。动画覆盖整个聊天窗口，切换会话或关闭面板后依然可见。面板只保留控制项，方便调整浓度、循环方式和列车速度。入口的显示和固定由客户端管理。
 
-动态场景只在面板内绘制。Codex 管理一个本机 Node 子进程，负责提供入口、图标和页面，不需要启动托盘程序。配色和终端高亮仍可单独使用。[安装、升级与离线预览](docs/CODEX.md)
+插件通过本机 Node 子进程管理无托盘的 Windows 绘图进程。透明图层允许鼠标穿透，可能略微影响文字对比度。窗口最小化时暂停并隐藏，关闭聊天窗口后自动退出。下次加载插件会读取本机的开关设置。配色和终端高亮仍可单独使用。[安装、升级与关闭](docs/CODEX.md)
 
-![Codex 插件的秋日场景和控制面板，离线页面预览](docs/previews/codex-panel.png)
+![Codex 插件的全窗口背景控制面板，使用模拟宿主展示](docs/previews/codex-panel.png)
 
-### 可选的 Windows 叠加层
+### 另选 Windows 托盘模式
 
 [下载 Windows 管理器](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip)，完整解压后打开 `FourSeasonsTrain.exe`。左键点击托盘图标调整画面浓度、云层、车速和循环方式，右键可以直接换季或还原并退出。使用已有的 Codex 配色就能看到列车。
 

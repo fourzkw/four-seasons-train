@@ -1,182 +1,258 @@
-// All controls operate on this document's scene. No host window access is needed.
+// The host owns the background. This view sends settings and displays its reported state.
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const ride=window.express, backdrop=window.trainBackdrop;
-  const colors={
-    spring:['#ad4867','#fce5ed','#ffa7c1','#562f41'],
-    summer:['#246b50','#e0f4e5','#9cdeb2','#233f34'],
-    autumn:['#ab491e','#ffe9d2','#ffb581','#563727'],
-    winter:['#3c6093','#e1edfb','#adceff','#283b5b']
+  const defaults={
+    paused:false,protect:true,season:'autumn',manual:'smooth',loop:'smooth',stay:60,
+    fps:24,strength:26,speed:1,clouds:1,zoom:.75,height:0,wind:1,detail:7
   };
-  const defaults={...ride.defaults,season:'autumn',loop:'smooth',manual:'smooth',stay:60,fps:24,paused:false};
-  const state={...defaults};
   const ranges=[
-    ['speed','列车速度',0,3,.05,'×'],['clouds','云层起伏',.1,1.55,.05,''],
+    ['strength','画面浓度',5,48,1,'%'],['speed','列车速度',0,3,.05,'×'],['clouds','云层起伏',.1,1.55,.05,''],
     ['zoom','视角缩放',.5,1.45,.05,'×'],['height','垂直位置',-.18,.13,.01,''],
     ['wind','风速',0,2,.05,''],['detail','云层细节',0,8,.1,'']
   ];
-  const dark=matchMedia('(prefers-color-scheme: dark)');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const seasons=[...document.querySelectorAll('nav button')];
-  const key='four-seasons-train.scene.v1';
-  const modes={season:Object.keys(colors),loop:['off','smooth','gate'],manual:['smooth','gate'],
-    stay:[15,30,60,180,300],fps:[12,18,24,30]};
-  function restore(saved){
-    if(!saved || typeof saved!=='object') return;
-    for(const [field,options] of Object.entries(modes)){
-      if(options.includes(saved[field])) state[field]=saved[field];
-    }
-    for(const [field,,min,max] of ranges){
-      if(Number.isFinite(saved[field])) state[field]=Math.max(min,Math.min(max,saved[field]));
-    }
+  const seasons=[...document.querySelectorAll('[data-season]')];
+  const state={...defaults,enabled:false};
+  let confirmed=null,writing=false,reading=false,connected=false,closed=false,failed=false;
+  let pending={},version=0,debounce,poll,attempts=0;
+  const dirty=()=>Object.keys(pending).length>0;
+  const editable=()=>connected && !closed && !failed && confirmed?.available===true;
+  function status(text,mode=''){
+    $('status').textContent=text;
+    $('status').dataset.state=mode;
   }
-  // Some sandboxed hosts deliberately disable durable storage.
-  try{restore(JSON.parse(localStorage.getItem(key)));}catch{}
-  let timer;
-  function save(){
-    clearTimeout(timer);
-    timer=setTimeout(()=>{
-      try{localStorage.setItem(key,JSON.stringify(state));}catch{}
-    },160);
+  function select(field){
+    const el=$(field);
+    const value=String(state[field]);
+    // The background may have been configured with an intermediate duration or frame rate.
+    if(field!=='manual' && ![...el.options].some(o=>o.value===value) && Number.isFinite(state[field])){
+      el.add(new Option(value+(field==='fps'?' FPS':' 秒'),value));
+    }
+    el.value=value;
   }
   function render(){
-    const palette=colors[state.season],offset=dark.matches?2:0;
-    document.documentElement.style.setProperty('--accent',palette[offset]);
-    document.documentElement.style.setProperty('--tint',palette[offset+1]);
-    for(const b of seasons) b.setAttribute('aria-pressed',String(state.season===b.dataset.season));
-    for(const b of $('loop').children) b.setAttribute('aria-pressed',String(b.value===state.loop));
-    for(const field of ['manual','stay','fps']) $(field).value=state[field];
+    $('enabled').checked=state.enabled;
+    $('enabled').disabled=$('settings').disabled=!editable();
+    $('protect').checked=state.protect;
+    $('pause').disabled=!state.enabled;
+    $('pause').querySelector('span').textContent=state.paused?'继续行驶':'暂停行驶';
+    $('pause').querySelector('path').setAttribute('d',state.paused?'M6 4l13 8-13 8z':'M8 5v14m8-14v14');
+    for(const b of seasons){
+      const active=state.season===b.dataset.season;
+      b.setAttribute('aria-pressed',String(active));
+      if(active) document.documentElement.style.setProperty('--accent',getComputedStyle(b).getPropertyValue('--tone'));
+    }
+    for(const b of $('loop').children) b.setAttribute('aria-pressed',String(state.loop===b.value));
+    for(const field of ['manual','stay','fps']) select(field);
     $('stay').disabled=state.loop==='off';
-    const paused=ride.paused;
-    $('pause').disabled=reduced.matches;
-    $('pause').querySelector('span').textContent=reduced.matches?'静止':paused?'继续':'暂停';
-    $('pause').title=reduced.matches?'系统已启用减少动态效果':paused?'继续行驶':'暂停行驶';
-    $('pause').setAttribute('aria-label',$('pause').title);
-    $('pause').querySelector('path').setAttribute('d',paused?'M6 4l13 8-13 8z':'M8 5v14m8-14v14');
-    $('whistle').disabled=$('cab').disabled=paused;
     for(const [field,,lo,hi,step,unit] of ranges){
-      $(field).value=state[field];
-      $(field).style.setProperty('--val',(state[field]-lo)/(hi-lo)*100+'%');
-      $(field+'Out').value=state[field].toFixed(step===.1?1:2)+unit;
+      const input=$(field);
+      input.value=state[field];
+      input.style.setProperty('--val',(input.valueAsNumber-lo)/(hi-lo)*100+'%');
+      $(field+'Out').value=input.valueAsNumber.toFixed(step===1?0:step===.1?1:2)+unit;
     }
   }
-  function apply(instant=false){
-    ride.configure({manual:state.manual});
-    backdrop.apply({...state,instant});
+  function commit(snapshot){
+    if(typeof snapshot?.available!=='boolean' ||
+       (snapshot.available && (!snapshot.settings || typeof snapshot.enabled!=='boolean'))){
+      throw new Error('未收到完整的背景状态');
+    }
+    confirmed=snapshot;
+    failed=false;
+    Object.assign(state,defaults,snapshot.settings,{enabled:!!snapshot.enabled},pending);
+    $('retry').hidden=snapshot.available;
+    render();
+    clearTimeout(poll);
+    const loading=snapshot.available && snapshot.enabled && !snapshot.ready;
+    if(dirty()){
+      status('正在应用设置…','waiting');
+    }else if(!snapshot.available){
+      status(snapshot.status || '当前设备无法显示聊天窗口背景','error');
+    }else if(!snapshot.enabled){
+      status(snapshot.status || '背景已关闭');
+    }else if(loading){
+      status(snapshot.status || '正在准备背景…','waiting');
+      if(attempts<5){
+        attempts++;
+        poll=setTimeout(refresh,1500);
+      }else $('retry').hidden=false;
+    }else{
+      status(snapshot.status || (snapshot.attached?(state.paused?'已暂停':'正在行驶'):'等待聊天窗口'),
+        snapshot.attached?'on':'waiting');
+    }
+  }
+  function fail(error){
+    failed=true;
+    clearTimeout(debounce);
+    clearTimeout(poll);
+    pending={};
+    Object.assign(state,defaults,confirmed?.settings,{enabled:!!confirmed?.enabled});
+    status(error.message || '无法连接背景服务','error');
+    $('retry').hidden=false;
     render();
   }
-  function change(field,value){
-    state[field]=value;
-    apply();
-    save();
-  }
-  for(const b of seasons){
-    const s=b.dataset.season;
-    b.style.setProperty('--tone',colors[s][0]);
-    b.style.setProperty('--bright',colors[s][2]);
-    b.onclick=()=>change('season',s);
-  }
-  for(const b of $('loop').children) b.onclick=()=>change('loop',b.value);
-  for(const f of ['manual','stay','fps']) $(f).onchange=()=>change(f,f==='manual'?$(f).value:Number($(f).value));
-  ranges.forEach(([field,label,min,max,step],i)=>{
-    const row=document.createElement('label');
-    row.className='range';
-    row.innerHTML=label+'<input type="range" aria-label="'+label+'" id="'+field+'" min="'+min+'" max="'+max+'" step="'+step+'"><output id="'+field+'Out"></output>';
-    $(i<3?'ranges':'extras').append(row);
-    $(field).oninput=()=>change(field,$(field).valueAsNumber);
-  });
-  addEventListener('seasonchange',()=>{state.season=ride.destination;render();});
-  dark.addEventListener('change',render);
-  reduced.addEventListener('change',render);
-  $('reset').onclick=()=>{
-    stop();
-    Object.assign(state,defaults);
-    ride.select(state.season,false,true);
-    apply(true);
-    save();
-  };
-  $('pause').onclick=()=>{
-    stop();
-    change('paused',!state.paused);
-  };
-  const more=document.querySelector('details');
-  more.ontoggle=()=>{if(more.open) more.scrollIntoView({block:'nearest'});};
-  function show(open){
-    stop();
-    document.body.classList.toggle('clean',!open);
-    $('panel').hidden=!open;
-    $('open').hidden=open;
-    (open?$('close'):$('open')).focus({preventScroll:true});
-  }
-  $('close').onclick=()=>show(false);
-  $('open').onclick=()=>show(true);
 
-  let horn=null;
-  function play(owner){
-    if(horn || ride.paused) return;
-    horn={owner,release:TrainAudio.whistle()};
-    ride.steam(true);
-    $('whistle').classList.add('active');
+  // One active write at most. Inputs changed while waiting take priority over an older response.
+  function change(patch,delay=0){
+    if(!editable()) return;
+    const changes=Object.entries(patch).filter(([field,value])=>state[field]!==value);
+    if(!changes.length) return;
+    for(const [field,value] of changes) pending[field]=state[field]=value;
+    version++;
+    attempts=0;
+    render();
+    status('正在应用设置…','waiting');
+    clearTimeout(poll);
+    clearTimeout(debounce);
+    debounce=setTimeout(()=>{debounce=null;flush();},delay);
   }
-  function stop(owner){
-    if(!horn || (owner!==undefined && owner!==horn.owner)) return;
-    horn.release?.();
-    horn=null;
-    ride.steam(false);
-    $('whistle').classList.remove('active');
-  }
-  for(const button of [$('cab'),$('whistle')]){
-    button.onpointerdown=e=>{
-      if(e.button!==0 || horn) return;
-      button.setPointerCapture(e.pointerId);
-      play(e.pointerId);
-    };
-    button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>stop(e.pointerId);
-    button.onclick=e=>{if(e.detail===0 && !horn){play('tap');setTimeout(()=>stop('tap'),330);}};
-  }
-  addEventListener('keydown',e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT') return;
-    if(e.code==='KeyH'&&!e.repeat) show($('panel').hidden);
-    if(e.code==='KeyW'&&!e.repeat) play('W');
-  });
-  addEventListener('keyup',e=>{if(e.code==='KeyW') stop('W');});
-  addEventListener('blur',()=>stop());
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();render();});
-  apply(true);
-
-  // MCP Apps handshake. Only size, lifecycle and safe insets are used.
-  if(parent===window) return;
-  const requestId='four-seasons-init';
-  const post=message=>parent.postMessage({jsonrpc:'2.0',...message},'*');
-  function adapt(context){
-    const insets=context?.safeAreaInsets;
-    for(const edge of ['top','bottom']){
-      const v=insets?.[edge];
-      if(Number.isFinite(v)) document.documentElement.style.setProperty('--'+edge,Math.min(120,Math.max(0,v))+'px');
+  async function flush(){
+    if(closed || writing || !dirty() || debounce) return;
+    const patch=pending;
+    pending={};
+    writing=true;
+    try{
+      const snapshot=await call('set_train_background',patch);
+      if(!closed) commit(snapshot);
+    }catch(error){
+      if(!closed) fail(error);
+    }finally{
+      writing=false;
+      flush();
     }
   }
-  let ready=false;
+  async function refresh(){
+    if(!connected || closed || reading || writing || dirty()) return;
+    clearTimeout(poll);
+    const before=version;
+    reading=true;
+    try{
+      const snapshot=await call('get_train_background',{});
+      if(!closed && before===version) commit(snapshot);
+    }catch(error){
+      if(!closed && before===version) fail(error);
+    }finally{reading=false;}
+  }
+
+  for(const b of seasons) b.onclick=()=>change({season:b.dataset.season});
+  for(const b of $('loop').children) b.onclick=()=>change({loop:b.value});
+  for(const field of ['manual','stay','fps']){
+    $(field).onchange=()=>change({[field]:field==='manual'?$(field).value:Number($(field).value)});
+  }
+  for(const field of ['enabled','protect']) $(field).onchange=()=>change({[field]:$(field).checked});
+  $('pause').onclick=()=>change({paused:!state.paused});
+  $('reset').onclick=()=>change(defaults);
+  ranges.forEach(([field,label,min,max,step],index)=>{
+    const row=document.createElement('label');
+    row.className='range';
+    row.innerHTML=label+'<input type="range" aria-label="'+label+'" id="'+field+'" min="'+min+'" max="'+max+
+      '" step="'+step+'"><output id="'+field+'Out"></output>';
+    $(index<3?'ranges':'extras').append(row);
+    $(field).oninput=()=>change({[field]:$(field).valueAsNumber},140);
+    $(field).onchange=()=>{
+      change({[field]:$(field).valueAsNumber});
+      clearTimeout(debounce);
+      debounce=null;
+      flush();
+    };
+  });
+  render();
+  if(window===parent){
+    status('请在 Codex 桌面端的四季列车插件中调节聊天窗口背景。');
+    $('launch').hidden=false;
+    return;
+  }
+
+  // Standard MCP Apps bridge. Only accept replies and lifecycle events from our parent.
+  const requests=new Map();
+  let sequence=0,inline=false,lastHeight=0;
+  const post=message=>parent.postMessage({jsonrpc:'2.0',...message},'*');
+  function rpc(method,params){
+    return new Promise((resolve,reject)=>{
+      const id=++sequence;
+      const timeout=setTimeout(()=>{
+        requests.delete(id);
+        reject(new Error('连接超时，请重新读取背景状态'));
+      },12000);
+      requests.set(id,{resolve,reject,timeout});
+      post({id,method,params});
+    });
+  }
+  async function call(name,args){
+    const result=await rpc('tools/call',{name,arguments:args});
+    if(result?.isError) throw new Error(result.content?.find(c=>c.type==='text')?.text || '无法更新背景');
+    return result?.structuredContent;
+  }
+  function resize(){
+    if(!inline || closed) return;
+    const height=Math.min(900,Math.ceil(document.body.getBoundingClientRect().height));
+    if(height===lastHeight) return;
+    lastHeight=height;
+    post({method:'ui/notifications/size-changed',params:{height}});
+  }
+  function adapt(context){
+    if(context?.displayMode) inline=context.displayMode==='inline';
+    if(['light','dark'].includes(context?.theme)) document.documentElement.dataset.theme=context.theme;
+    for(const edge of ['top','bottom']){
+      const value=context?.safeAreaInsets?.[edge];
+      if(Number.isFinite(value)) document.documentElement.style.setProperty('--'+edge,Math.min(150,Math.max(0,value))+'px');
+    }
+    resize();
+  }
+  const observer=new ResizeObserver(resize);
+  observer.observe(document.body);
+  async function connect(){
+    $('retry').hidden=true;
+    status('正在连接聊天窗口…','waiting');
+    try{
+      const result=await rpc('ui/initialize',{
+        protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.3.0'}
+      });
+      if(closed) return;
+      connected=true;
+      post({method:'ui/notifications/initialized',params:{}});
+      adapt(result?.hostContext);
+      refresh();
+    }catch(error){
+      if(!closed) fail(error);
+    }
+  }
   addEventListener('message',event=>{
     const data=event.data;
-    if(event.source!==parent || data?.jsonrpc!=='2.0') return;
-    if(!ready && data.id===requestId && data.result){
-      ready=true;
-      post({method:'ui/notifications/initialized',params:{}});
-      const context=data.result.hostContext;
-      adapt(context);
-      if(context?.displayMode==='inline'){
-        post({method:'ui/notifications/size-changed',params:{height:620}});
-      }
+    if(closed || event.source!==parent || data?.jsonrpc!=='2.0') return;
+    if(!data.method && requests.has(data.id)){
+      const request=requests.get(data.id);
+      requests.delete(data.id);
+      clearTimeout(request.timeout);
+      if(data.error) request.reject(new Error(data.error.message || '无法连接背景服务'));
+      else request.resolve(data.result);
     }else if(data.method==='ui/notifications/host-context-changed'){
       adapt(data.params);
+    }else if(data.method==='ui/notifications/tool-result' && !version && !confirmed && connected){
+      const initial=data.params?.structuredContent;
+      if(initial){try{commit(initial);}catch{/* The explicit state read will supply the status. */}}
     }else if(data.method==='ui/resource-teardown' && data.id!=null){
-      stop();
-      backdrop.suspend(true);
+      closed=true;
+      clearTimeout(debounce);
+      clearTimeout(poll);
+      observer.disconnect();
+      for(const request of requests.values()){
+        clearTimeout(request.timeout);
+        request.reject(new Error('面板已关闭'));
+      }
+      requests.clear();
       post({id:data.id,result:{}});
     }
   });
-  post({id:requestId,method:'ui/initialize',params:{
-    protocolVersion:'2026-01-26',appCapabilities:{},appInfo:{name:'four-seasons-train',version:'1.2.0'}
-  }});
+  $('retry').onclick=()=>{
+    attempts=0;
+    if(!connected){connect();return;}
+    $('retry').hidden=true;
+    status('正在读取背景状态…','waiting');
+    refresh();
+  };
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden && !failed){attempts=0;refresh();}
+  });
+  connect();
 })();

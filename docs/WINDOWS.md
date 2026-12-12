@@ -1,10 +1,18 @@
 # 四季列车 · Windows 沉浸主题
 
-打开 Codex，列车从云海中驶过。用系统托盘切换四季，或打开控制面板调整列车、云层和画面浓度。管理器独立运行，原有的 Codex 配色可以保留。
+打开 Codex，列车从云海中驶过。可用插件面板控制整个聊天窗口的动画，也可独立使用托盘程序。两种方式共用同一个绘图组件，保留原有配色。
 
 [下载 Windows x64 压缩包](https://github.com/fourzkw/four-seasons-train/releases/latest/download/four-seasons-windows.zip) · [版本与 SHA-256](https://github.com/fourzkw/four-seasons-train/releases/latest) · [查看源码](https://github.com/fourzkw/four-seasons-train/tree/main/platforms/windows)
 
-## 开始使用
+## 从 ChatGPT 或 Codex 面板控制
+
+在 Windows x64 上安装 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。下载并完整解压 1.3.0 或更高版本的 Windows 包，在解压目录的 PowerShell 里运行 `.\install.ps1`。发行包未做代码签名。请先关闭旧的背景或退出托盘管理器。
+
+按 [Codex 安装说明](https://github.com/fourzkw/four-seasons-train/blob/main/docs/CODEX.md) 安装同版本插件并开启聊天背景。插件将自动启动绘图组件，不显示托盘图标和额外控制窗口。默认从秋日出发，画面浓度 26%。组件使用 `%LOCALAPPDATA%\FourSeasonsTrain\overlay` 保存插件设置、运行状态和 WebView2 缓存。首次安装时开关默认关闭。
+
+关闭面板后图层保留，关闭背景开关会退出绘图组件。关闭所有 ChatGPT 窗口后，绘图组件会在几秒内退出。插件再次加载时会恢复之前保存的开关。
+
+## 单独使用托盘模式
 
 1. 适用于 Windows x64 上的 Codex 桌面版。本机需要 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。发行包未做代码签名。
 2. 完整解压 `four-seasons-windows.zip`，保留 DLL 和 `runtimes` 子目录。直接打开 `FourSeasonsTrain.exe` 即可试用。
@@ -23,7 +31,7 @@
 
 ## 托盘程序与 Codex 插件
 
-从 1.2.0 起，[Codex 插件](https://github.com/fourzkw/four-seasons-train/blob/main/docs/CODEX.md)在侧栏或对话内提供独立场景。插件不会启动此托盘程序。只想使用应用内面板时，点击托盘中的「还原并退出」即可。
+插件模式和托盘模式互斥。切换到托盘模式之前，请先在插件中关闭聊天背景。切换回插件模式之前，请右键托盘图标选择「还原并退出」。下面的命令主要用于托盘模式。
 
 也可以直接在 PowerShell 中控制。每次传一个参数，已运行时会通知同一个实例。
 

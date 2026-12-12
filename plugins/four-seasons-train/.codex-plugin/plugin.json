@@ -1,7 +1,7 @@
 {
   "name": "four-seasons-train",
-  "version": "1.2.0",
-  "description": "Open Four Seasons Train from the Codex sidebar or a conversation panel, or preview its desktop and CLI palettes.",
+  "version": "1.3.0",
+  "description": "Control the Four Seasons Train window overlay on Windows from ChatGPT and Codex, or preview its desktop and CLI palettes.",
   "author": {"name":"fourzkw"},
   "homepage": "https://github.com/fourzkw/four-seasons-train",
   "repository": "https://github.com/fourzkw/four-seasons-train",
@@ -10,13 +10,14 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "四季列车 · Four Seasons Train",
-    "shortDescription": "从侧边栏打开四季列车，在云海中换季、调速和鸣笛",
-    "longDescription": "在 Codex 的侧边栏或对话面板内看列车驶过四季。可以调节云层与车速、选择无感或破壁换季。附带桌面配色与终端高亮。需要 Node.js 20 或更高版本，无需启动 Windows 托盘程序。",
+    "shortDescription": "控制整个聊天窗口上的四季列车、云海和换季效果",
+    "longDescription": "在侧栏或会话中调整全窗口列车背景，支持换季、云层、浓度和暂停。需 Node.js 20+ 和 Windows x64 绘图组件 1.3+。启用后自动运行透明绘图层，无托盘图标。附带桌面配色与终端高亮。",
     "developerName": "fourzkw",
+    "capabilities": ["Interactive","Read","Write"],
     "category": "Productivity",
     "brandColor": "#CC673C",
     "composerIcon": "./assets/icon.png",
     "logo": "./assets/icon.png",
-    "defaultPrompt": ["打开四季列车控制面板。","四季列车怎么切换到夏林？","预览四季列车的桌面配色。"]
+    "defaultPrompt": ["打开四季列车控制面板。","把四季列车聊天背景切换到夏林。","关闭四季列车聊天背景。"]
   }
 }

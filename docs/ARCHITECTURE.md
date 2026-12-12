@@ -48,7 +48,9 @@ python qa/platforms.py
 
 ## Codex 侧栏应用
 
-`platforms/codex/panel.html` 和 `panel.js` 直接复用共享场景。运行 `node build.mjs --codex` 更新插件内的单文件页面。插件根目录的 `.mcp.json` 让 Codex 从插件目录启动 `node ./mcp/server.mjs`。服务只通过标准输入输出提供本地资源和 `open_train` 工具，使用 [全局和会话入口](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#global-entrypoint)。面板直接在宿主的沙盒中绘制，不依赖 Windows 管理器。
+`platforms/codex/panel.html` 和 `panel.js` 仅提供控制项。运行 `node build.mjs --codex` 更新插件中的面板。插件根目录的 `.mcp.json` 让 Codex 从插件目录启动 `node ./mcp/server.mjs`。服务通过标准输入输出提供 [全局和会话入口](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#global-entrypoint)，分别使用 `train_home` 和 `open_train`。两个入口使用不同的版本化资源地址，避免复用 1.2.0 的旧页面。
+
+控件通过 `get_train_background` 和 `set_train_background` 查询或更新参数。`mcp/overlay.mjs` 检查 Windows 安装记录，按用户开关启动固定路径的 `FourSeasonsTrain.exe --overlay`。这个模式不创建管理窗口或托盘图标。插件写入 `overlay/settings.json`，绘图进程更新 `overlay/status.json`。两者用 revision 关联请求与状态。绘图进程随聊天窗口退出，不依赖控制面板持续打开。单实例互斥量防止多个会话创建重复图层。
 
 运行 `node qa/codex-mcp.mjs` 检查协议协商、入口、工具、资源及退出。运行 `python qa/platforms.py` 检查窄屏、场景交互和禁用存储的沙盒。发布前还应在本地 Codex 检查两个入口的发现和页面读取。
 

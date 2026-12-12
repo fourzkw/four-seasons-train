@@ -114,48 +114,42 @@ def dsh(browser):
 
 def sidebar(browser):
     p=open_local(browser, THEMES/'panel.html')
-    p.wait_for_function("window.express && !express.paused")
-    assert p.evaluate("express.season==='autumn' && express.journey.loop==='smooth'")
-    p.locator('#loop [value=off]').click()
-    assert p.locator('#stay').is_disabled()
-    p.locator('#manual').select_option('gate')
-    p.locator('[data-season=winter]').click()
-    assert p.evaluate("express.transitioning && express.destination==='winter' && !crossing.hidden")
-    p.wait_for_function("express.season==='winter'")
-    p.locator('#pause').click()
-    p.locator('[data-season=summer]').click()
-    assert p.evaluate("express.paused && express.season==='summer'")
-    p.locator('#pause').click()
-    p.locator('#clouds').fill('1.4')
-    assert p.evaluate("express.params.clouds===1.4")
-    p.wait_for_timeout(270)
-    p.reload()
-    p.wait_for_function("window.express && express.params.clouds===1.4")
-    for w,h in [(320,500),(422,740),(1260,768)]:
-        p.set_viewport_size(dict(width=w,height=h))
-        assert p.evaluate("settings.scrollWidth===settings.clientWidth && document.body.scrollWidth<=innerWidth")
-        p.locator('#close').click()
-        assert p.evaluate("landscape.clientWidth===innerWidth && landscape.clientHeight===innerHeight")
-        p.locator('#open').click()
-    p.keyboard.down('w')
-    assert p.locator('#whistle').evaluate("b=>b.classList.contains('active')")
-    p.keyboard.up('w')
-    assert not p.locator('#whistle').evaluate("b=>b.classList.contains('active')")
-    p.locator('summary').click()
-    p.locator('#reset').click()
-    assert p.evaluate("express.season==='autumn' && express.params.clouds===1 && express.params.zoom===.75")
+    assert p.locator('canvas,video,iframe').count()==0
+    assert p.locator('#enabled').is_disabled()
+    assert p.locator('#launch').get_attribute('href')=='codex://plugins/four-seasons-train@fourzkw/app/train_home'
     p.close()
 
-    # MCP Apps may isolate the document in an origin-less sandbox.
+    # Emulate only the MCP Apps bridge. No real background process or settings.
     p=browser.new_page(offline=True)
+    p.set_default_timeout(5500)
     p.on('pageerror', lambda e: errors.append(str(e)))
     html="""<script>
+        window.prefs={enabled:false,paused:false,protect:true,season:'autumn',
+          loop:'smooth',manual:'smooth',stay:60,strength:26,fps:24,speed:1,clouds:1,
+          zoom:.75,height:0,detail:7,wind:1};
+        window.reads=0;
+        window.writes=[];
         addEventListener('message',({source,data})=>{
-          if(data.method==='ui/initialize') source.postMessage({
-            jsonrpc:'2.0',id:data.id,result:{protocolVersion:'2026-01-26',hostContext:{displayMode:'inline'}}
-          },'*');
+          if(source!==document.querySelector('iframe').contentWindow || data.jsonrpc!=='2.0') return;
+          const reply=result=>source.postMessage({jsonrpc:'2.0',id:data.id,result},'*');
+          if(data.method==='ui/initialize') return reply({protocolVersion:'2026-01-26',
+            hostCapabilities:{serverTools:{}},hostContext:{displayMode:'inline'}});
           if(data.method==='ui/notifications/initialized') window.didInit=true;
-          if(data.method==='ui/notifications/size-changed') window.receivedHeight=data.params.height;
+          if(data.method!=='tools/call') return;
+          const {name,arguments:patch}=data.params;
+          if(name==='get_train_background') ++reads;
+          else if(name==='set_train_background'){
+            if(!Object.keys(patch).length || Object.keys(patch).some(k=>!(k in prefs))) throw Error('invalid patch');
+            writes.push(patch);
+            if(window.rejectNext){
+              window.rejectNext=false;
+              return reply({isError:true,content:[{type:'text',text:'测试写入失败'}]});
+            }
+            Object.assign(prefs,patch);
+          }else throw Error('unexpected tool '+name);
+          reply({content:[],structuredContent:{available:true,enabled:prefs.enabled,
+            ready:prefs.enabled,attached:prefs.enabled,settings:prefs,
+            status:prefs.enabled?'已贴合聊天窗口':'已关闭'}});
         });
       </script><iframe sandbox="allow-scripts" width="430" height="620" srcdoc="PANEL"></iframe>"""
     html=html.replace('PANEL',escape((THEMES/'panel.html').read_text(encoding='utf-8')))
@@ -163,13 +157,46 @@ def sidebar(browser):
     origin='https://train-panel.test/'
     p.route(origin,lambda route: route.fulfill(body=html,content_type='text/html;charset=utf-8'))
     p.goto(origin)
-    p.wait_for_function("window.didInit && window.receivedHeight>300",timeout=5500)
+    p.wait_for_function("window.didInit && reads>0")
     f=p.frame_locator('iframe')
+    assert f.locator('canvas,video,iframe').count()==0
+    assert not f.locator('#enabled').is_checked()
+    assert p.evaluate('writes.length===0')
+    for w,h in [(320,500),(422,740),(1250,730)]:
+        p.locator('iframe').evaluate('(el,[w,h])=>{el.width=w;el.height=h}',[w,h])
+        assert f.locator('body').evaluate("()=>document.documentElement.scrollWidth<=innerWidth")
+    f.locator('#enabled').click()
+    p.wait_for_function("prefs.enabled && writes.length>0")
+    f.locator('#loop [value=off]').click()
+    p.wait_for_function("prefs.loop==='off'")
+    assert f.locator('#stay').is_disabled()
+    f.locator('#manual').select_option('gate')
+    p.wait_for_function("prefs.manual==='gate'")
+    f.locator('[data-season=winter]').click()
+    p.wait_for_function("prefs.season==='winter'")
+    assert f.locator('[data-season=winter]').get_attribute('aria-pressed')=='true'
     f.locator('#pause').click()
+    p.wait_for_function('prefs.paused')
+    f.locator('#strength').fill('30')
+    f.locator('#clouds').fill('1.4')
+    p.wait_for_function('prefs.strength===30 && prefs.clouds===1.4')
+    assert p.evaluate('prefs.enabled && prefs.paused && prefs.season==="winter"')
+    p.evaluate('window.rejectNext=true')
     f.locator('[data-season=spring]').click()
-    assert f.locator('[data-season=spring]').get_attribute('aria-pressed')=='true'
+    f.locator('#status').filter(has_text='测试写入失败').wait_for()
+    reads=p.evaluate('window.reads')
+    f.locator('#retry').click()
+    p.wait_for_function('n=>reads>n',arg=reads)
+    f.locator('[data-season=winter][aria-pressed=true]').wait_for()
+    assert p.evaluate('prefs.season==="winter"')
+    if not f.locator('#reset').is_visible():
+        f.locator('summary').click()
+    f.locator('#reset').click()
+    p.wait_for_function('prefs.enabled && !prefs.paused && prefs.season==="autumn" && prefs.clouds===1 && prefs.strength===26')
+    f.locator('#enabled').click()
+    p.wait_for_function('!prefs.enabled')
     p.close()
-    print('PASS Codex panel, resizing, whistle, settings and sandboxed MCP Apps handshake')
+    print('PASS Codex controls only, sandboxed MCP handshake, background commands and failure recovery')
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')

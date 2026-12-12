@@ -46,7 +46,7 @@ plugin='plugins/four-seasons-train/'
 assert version==json.loads((ROOT/plugin/'.codex-plugin/plugin.json').read_text(encoding='utf-8'))['version']
 assets_dir=plugin+'skills/train-themes/assets/'
 codex=['.agents/plugins/marketplace.json', plugin+'.codex-plugin/plugin.json', plugin+'LICENSE',
-       plugin+'.mcp.json',plugin+'mcp/server.mjs',assets_dir+'panel.html',
+       plugin+'.mcp.json',plugin+'mcp/server.mjs',plugin+'mcp/overlay.mjs',assets_dir+'panel.html',
        plugin+'assets/icon.png', plugin+'skills/train-themes/SKILL.md',assets_dir+'index.html','docs/CODEX.md','docs/WINDOWS.md']
 for season in ('spring','summer','autumn','winter'):
     codex.extend([assets_dir+'desktop/'+season+'.txt',assets_dir+'cli/train-'+season+'.tmTheme'])

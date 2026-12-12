@@ -21,29 +21,54 @@ namespace FourSeasonsTrain
         readonly DispatcherTimer clock=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(80)};
         readonly DispatcherTimer save=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(320)};
         readonly Layer layer=new Layer();
-        readonly Window panel=new Window{
+        readonly Window panel=Program.Overlay ? null : new Window{
             Title="四季列车 · Codex", Width=416, Height=Math.Min(672,SystemParameters.WorkArea.Height-32),
             MinWidth=373, MinHeight=418, MaxWidth=540, MaxHeight=870,
             WindowStartupLocation=WindowStartupLocation.CenterScreen, Background=System.Windows.Media.Brushes.FloralWhite
         };
-        readonly WebView2 controls=new WebView2{AllowExternalDrop=false};
-        readonly Forms.NotifyIcon tray=new Forms.NotifyIcon();
-        readonly Forms.ContextMenuStrip menu=new Forms.ContextMenuStrip();
-        readonly Forms.ToolStripMenuItem toggle=new Forms.ToolStripMenuItem();
-        readonly Forms.ToolStripMenuItem pause=new Forms.ToolStripMenuItem();
+        readonly WebView2 controls=Program.Overlay ? null : new WebView2{AllowExternalDrop=false};
+        readonly Forms.NotifyIcon tray=Program.Overlay ? null : new Forms.NotifyIcon();
+        readonly Forms.ContextMenuStrip menu=Program.Overlay ? null : new Forms.ContextMenuStrip();
+        readonly Forms.ToolStripMenuItem toggle=Program.Overlay ? null : new Forms.ToolStripMenuItem();
+        readonly Forms.ToolStripMenuItem pause=Program.Overlay ? null : new Forms.ToolStripMenuItem();
         CoreWebView2Environment browser;
         SceneOptions prefs;
         bool alive=true,panelStarted,panelLoaded,layerLoaded,attached,dirty;
         string status="";
         IntPtr target,dialog,previousFocus;
         int targetPid;
+        readonly Stopwatch lifetime=Stopwatch.StartNew();
+        long nextProbe, lastSeen;
+        DateTime settingsTime;
+        string revision;
 
         internal async Task Start(string action){
             prefs=Program.Testing ? new SceneOptions() : SceneOptions.Read(file);
-            if(!Program.Testing){
+            if(Program.Overlay){
+                if(!ReadOverlaySettings()){Dispatch("quit");return;}
+                events.Add("status",Program.Command("status"));
+                events.Add("quit",Program.Command("quit"));
+            }else if(!Program.Testing){
                 foreach(var key in Program.Commands) events.Add(key,Program.Command(key));
                 ConfigureTray();
             }
+            if(!Program.Overlay) ConfigurePanel();
+            save.Tick+=(s,e)=>Flush();
+            clock.Tick+=(s,e)=>Tick();
+            clock.Start();
+            if(!Program.Testing && !Program.Overlay) Dispatch(action);
+            browser=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Store,"WebView2"));
+            if(!alive) return;
+            if(panel?.IsVisible==true) LoadPanel();
+            // Initialize the scene hidden from view and keyboard focus.
+            layer.Show();
+            await layer.View.EnsureCoreWebView2Async(browser);
+            if(!alive) return;
+            Connect(layer.View.CoreWebView2,false);
+            if(Program.Testing) await Test();
+        }
+
+        void ConfigurePanel(){
             panel.Content=controls;
             panel.Closing+=(s,e)=>{if(alive){e.Cancel=true;panel.Hide();}};
             panel.StateChanged+=(s,e)=>{if(panel.WindowState==WindowState.Minimized) panel.Hide();};
@@ -52,19 +77,6 @@ namespace FourSeasonsTrain
                 if(panelLoaded) Send(controls.CoreWebView2,"suspend",!panel.IsVisible);
                 if(panel.IsVisible && browser!=null) LoadPanel();
             };
-            save.Tick+=(s,e)=>Flush();
-            clock.Tick+=(s,e)=>Tick();
-            clock.Start();
-            if(!Program.Testing) Dispatch(action);
-            browser=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Store,"WebView2"));
-            if(!alive) return;
-            if(panel.IsVisible) LoadPanel();
-            // Initialize the scene hidden from view and keyboard focus.
-            layer.Show();
-            await layer.View.EnsureCoreWebView2Async(browser);
-            if(!alive) return;
-            Connect(layer.View.CoreWebView2,false);
-            if(Program.Testing) await Test();
         }
 
         void ConfigureTray(){
@@ -168,6 +180,7 @@ namespace FourSeasonsTrain
                         if(value is string name && Array.IndexOf(SceneOptions.Seasons,name)>=0){
                             prefs.season=name;
                             if(panelLoaded) Send(controls.CoreWebView2,"settings",prefs);
+                            if(Program.Overlay) WriteStatus();
                         }
                         break;
                     case "change" when isPanel:
@@ -219,8 +232,42 @@ namespace FourSeasonsTrain
             dirty=false;
             WriteStatus();
         }
+        // The plugin is the sole writer of the opt-in and settings. The renderer
+        // only publishes runtime status, so a late frame cannot undo an edit.
+        bool ReadOverlaySettings(){
+            try{
+                var info=new FileInfo(file);
+                if(!info.Exists || info.Length>8192) return false;
+                if(info.LastWriteTimeUtc==settingsTime) return prefs.enabled;
+                string raw=File.ReadAllText(file);
+                SceneOptions requested=SceneOptions.Parse(raw);
+                var data=SceneOptions.Json.Deserialize<Dictionary<string,object>>(raw);
+                if(data==null || !data.TryGetValue("enabled",out var enabled) || !(enabled is bool on) || !on) return false;
+                revision=data.TryGetValue("revision",out var rev)?rev as string:null;
+                prefs=requested;
+                settingsTime=info.LastWriteTimeUtc;
+                if(layerLoaded) Send(layer.View.CoreWebView2,"settings",prefs);
+                WriteStatus();
+                return true;
+            }catch(IOException){return settingsTime!=default;}
+             catch(Exception e) when(e is ArgumentException || e is InvalidOperationException || e is UnauthorizedAccessException){return false;}
+        }
+        bool OverlayActive(){
+            long now=lifetime.ElapsedMilliseconds;
+            if(now<nextProbe) return true;
+            nextProbe=now+180;
+            if(!ReadOverlaySettings()) return false;
+            if(target==IntPtr.Zero || !Native.IsWindowVisible(target) || targetPid!=Native.ProcessId(target)){
+                target=Native.FindCodex();
+                targetPid=Native.ProcessId(target);
+            }
+            if(target!=IntPtr.Zero) lastSeen=now;
+            // Give Electron a short grace period for window recreation at startup.
+            return now-lastSeen<(lastSeen==0?10000:3500);
+        }
         void Tick(){
             if(!alive) return;
+            if(Program.Overlay && !OverlayActive()){Dispatch("quit");return;}
             foreach(var pair in events){
                 if(!pair.Value.WaitOne(0)) continue;
                 Dispatch(pair.Key);
@@ -247,7 +294,8 @@ namespace FourSeasonsTrain
             bool focused=Program.Testing || (focus!=IntPtr.Zero && (focus==target || focus==dialog));
             Native.Rect rect=default;
             bool matches=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
-            bool show=layerLoaded && prefs.enabled && focused && matches && Native.Bounds(target,out rect);
+            bool show=layerLoaded && prefs.enabled && matches && Native.Bounds(target,out rect);
+            if(show && !focused) show=Program.Overlay && Native.Uncovered(target,layer.Hwnd,rect);
             if(show) show=layer.Follow(target,rect);
             if(show) layer.Paint(prefs);
             else if(layerLoaded && layer.IsVisible) layer.Hide();
@@ -275,10 +323,13 @@ namespace FourSeasonsTrain
                 pass=Native.GetAncestor(Native.WindowFromPoint(p),2)==target;
             }
             bool detected=target!=IntPtr.Zero && targetPid==Native.ProcessId(target);
-            var result=new {ready=layerLoaded,detected,attached,aligned,inputTransparent=Native.PassesInput(layer.Hwnd),
+            var result=new {pid=Process.GetCurrentProcess().Id,revision,ready=layerLoaded,detected,attached,aligned,inputTransparent=Native.PassesInput(layer.Hwnd),
                 centerHitsCodex=pass,settings=prefs,status};
             try{
-                File.WriteAllText(Path.Combine(Program.Store,"status.json"),SceneOptions.Json.Serialize(result));
+                var path=Path.Combine(Program.Store,"status.json");
+                File.WriteAllText(path+".new",SceneOptions.Json.Serialize(result));
+                if(File.Exists(path)) File.Replace(path+".new",path,null);
+                else File.Move(path+".new",path);
             }catch(IOException){} // A concurrent status reader must not stop the scene.
         }
         public void Dispose(){
@@ -286,11 +337,11 @@ namespace FourSeasonsTrain
             alive=false;
             clock.Stop();
             layer.Hide();
-            tray.Visible=false; tray.Dispose(); menu.Dispose();
+            if(tray!=null){tray.Visible=false;tray.Dispose();menu.Dispose();}
             foreach(var ev in events.Values) ev.Dispose();
-            controls.Dispose();
+            controls?.Dispose();
             layer.View.Dispose();
-            panel.Close();layer.Close();
+            panel?.Close();layer.Close();
             Flush();
             var path=Path.Combine(Program.Store,"status.json");
             if(File.Exists(path)) File.Delete(path);
